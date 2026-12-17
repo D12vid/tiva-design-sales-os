@@ -1,22 +1,56 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Lock, X, ShieldAlert } from 'lucide-react';
 import Navbar from './components/Navbar';
 import SellerView from './components/SellerView';
 import ExecutiveView from './components/ExecutiveView';
-import { INITIAL_SALES, INITIAL_EXPENSES, INITIAL_PAID_WEEKS } from './data/seedData';
+import StorefrontView from './components/StorefrontView';
+import CartDrawer from './components/CartDrawer';
+import {
+    INITIAL_SALES,
+    INITIAL_EXPENSES,
+    INITIAL_PAID_WEEKS,
+    getWeekIdFromDate
+} from './data/seedData';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
+import { fetchOfficialBcvRate } from './lib/bcvApi';
 
-const ADMIN_PIN = import.meta.env.VITE_ADMIN_PIN || '2026';
+const SELLER_PIN = import.meta.env.VITE_SELLER_PIN || '1212';
+const ADMIN_PIN = import.meta.env.VITE_ADMIN_PIN || '1256';
+
+function getTodayLocalIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
 
 export default function App() {
-    const [activeRole, setActiveRole] = useState('vendedor');
-    const [isExecutiveUnlocked, setIsExecutiveUnlocked] = useState(() => {
-        return sessionStorage.getItem('tiva_exec_unlocked') === 'true';
+    // Vista principal: 'store' (Tienda Pública) | 'internal' (Panel Equipo)
+    const [viewMode, setViewMode] = useState('store');
+    const [teamAccessLevel, setTeamAccessLevel] = useState(() => {
+        return sessionStorage.getItem('tiva_team_level') || null; // null | 'vendedor' | 'ejecutivo'
     });
+    const [activeRole, setActiveRole] = useState('vendedor');
+
+    // Modal de PIN
     const [showPinModal, setShowPinModal] = useState(false);
+    const [pinTargetMode, setPinTargetMode] = useState('team'); // 'team' | 'executive_upgrade'
     const [pinInput, setPinInput] = useState('');
     const [pinError, setPinError] = useState('');
 
+    // Estado del Carrito de la Tienda
+    const [isCartOpen, setIsCartOpen] = useState(false);
+    const [cart, setCart] = useState(() => {
+        try {
+            const saved = localStorage.getItem('tiva_cart_v1');
+            return saved ? JSON.parse(saved) : [];
+        } catch {
+            return [];
+        }
+    });
+
+    // Estados de negocio y base de datos
     const [auditCleanMode, setAuditCleanMode] = useState(false);
     const [sales, setSales] = useState(() => {
         const saved = localStorage.getItem('tiva_sales_v2');
@@ -30,10 +64,25 @@ export default function App() {
         const saved = localStorage.getItem('tiva_paid_weeks_v2');
         return saved ? JSON.parse(saved) : INITIAL_PAID_WEEKS;
     });
+    const [pendingOrders, setPendingOrders] = useState(() => {
+        try {
+            const saved = localStorage.getItem('tiva_pending_orders_v1');
+            return saved ? JSON.parse(saved) : [];
+        } catch {
+            return [];
+        }
+    });
     const [funnel, setFunnel] = useState(() => {
         const saved = localStorage.getItem('tiva_funnel_v2');
         return saved ? JSON.parse(saved) : { visitors: 2450, leads: 480, exchange_rate: 1000 };
     });
+    const [bcvSource, setBcvSource] = useState('fallback');
+
+    const isExecutiveUnlocked = teamAccessLevel === 'ejecutivo';
+
+    useEffect(() => {
+        localStorage.setItem('tiva_cart_v1', JSON.stringify(cart));
+    }, [cart]);
 
     useEffect(() => {
         localStorage.setItem('tiva_sales_v2', JSON.stringify(sales));
@@ -48,9 +97,36 @@ export default function App() {
     }, [paidWeeks]);
 
     useEffect(() => {
+        localStorage.setItem('tiva_pending_orders_v1', JSON.stringify(pendingOrders));
+    }, [pendingOrders]);
+
+    useEffect(() => {
         localStorage.setItem('tiva_funnel_v2', JSON.stringify(funnel));
     }, [funnel]);
 
+    // Sincronización automática de tasa BCV oficial (API + respaldo en Supabase)
+    const syncBcvFromApi = useCallback(async (forceRefresh = false) => {
+        const result = await fetchOfficialBcvRate(funnel.exchange_rate, forceRefresh);
+        if (result?.rate && result.rate > 0) {
+            setBcvSource(result.source);
+            setFunnel((prev) => ({ ...prev, exchange_rate: result.rate }));
+
+            if (result.source === 'api' && isSupabaseConfigured && supabase) {
+                await supabase.from('funnel_settings').upsert({
+                    id: 1,
+                    exchange_rate: result.rate,
+                    updated_at: new Date().toISOString()
+                });
+            }
+        }
+    }, [funnel.exchange_rate]);
+
+    useEffect(() => {
+        syncBcvFromApi(false);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Carga inicial y suscripción Realtime de Supabase
     useEffect(() => {
         if (!isSupabaseConfigured || !supabase) return;
 
@@ -76,6 +152,13 @@ export default function App() {
                 setPaidWeeks(mapped);
             }
 
+            const { data: pendingData } = await supabase
+                .from('pending_orders')
+                .select('*')
+                .eq('status', 'pending')
+                .order('created_at', { ascending: false });
+            if (pendingData) setPendingOrders(pendingData);
+
             const { data: funnelData } = await supabase
                 .from('funnel_settings')
                 .select('*')
@@ -86,26 +169,131 @@ export default function App() {
                     ...prev,
                     visitors: Number(funnelData.visitors || prev.visitors),
                     leads: Number(funnelData.leads || prev.leads),
-                    exchange_rate: Number(funnelData.exchange_rate)
+                    exchange_rate:
+                        bcvSource === 'api' ? prev.exchange_rate : Number(funnelData.exchange_rate)
                 }));
             }
         };
+
         fetchAllData();
 
         const channel = supabase
-            .channel('realtime:tiva_os')
+            .channel('realtime:tiva_os_2027')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'sales' }, fetchAllData)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, fetchAllData)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'weekly_payouts' }, fetchAllData)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'pending_orders' }, fetchAllData)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'funnel_settings' }, fetchAllData)
             .subscribe();
 
         return () => {
             supabase.removeChannel(channel);
         };
-    }, []);
+    }, [bcvSource]);
 
-    const handleSelectRole = (role) => {
+    // Acciones del Carrito
+    const handleAddToCart = (product, osOption = '') => {
+        const cartKey = `${product.id}__${osOption || 'std'}`;
+        setCart((prev) => {
+            const existing = prev.find((i) => i.cartKey === cartKey);
+            if (existing) {
+                return prev.map((i) => (i.cartKey === cartKey ? { ...i, qty: i.qty + 1 } : i));
+            }
+            return [
+                ...prev,
+                {
+                    cartKey,
+                    productId: product.id,
+                    name: product.name,
+                    shortName: product.shortName || product.name,
+                    priceUsd: Number(product.priceUsd),
+                    os: osOption,
+                    qty: 1
+                }
+            ];
+        });
+    };
+
+    const handleUpdateCartQty = (cartKey, nextQty) => {
+        if (nextQty <= 0) {
+            setCart((prev) => prev.filter((i) => i.cartKey !== cartKey));
+            return;
+        }
+        setCart((prev) => prev.map((i) => (i.cartKey === cartKey ? { ...i, qty: nextQty } : i)));
+    };
+
+    const handleRemoveCartItem = (cartKey) => {
+        setCart((prev) => prev.filter((i) => i.cartKey !== cartKey));
+    };
+
+    const handleClearCart = () => setCart([]);
+
+    // Registro de pedido pendiente desde la Tienda Virtual
+    const handleSubmitStoreOrder = async (payload) => {
+        const tempOrder = {
+            ...payload,
+            id: `ord-${Date.now()}`,
+            created_at: new Date().toISOString()
+        };
+        setPendingOrders((prev) => [tempOrder, ...prev]);
+
+        if (isSupabaseConfigured && supabase) {
+            const { data } = await supabase.from('pending_orders').insert([payload]).select();
+            if (data && data[0]) {
+                setPendingOrders((prev) => prev.map((o) => (o.id === tempOrder.id ? data[0] : o)));
+            }
+        }
+    };
+
+    // Confirmar pedido pendiente -> pasa directo a tabla `sales` en 1 clic
+    const handleConfirmPendingOrder = async (order) => {
+        const saleDate = getTodayLocalIso();
+        const weekId = getWeekIdFromDate(saleDate);
+        const priceUsd = Number(order.total_usd || 0);
+        const amountBs = Math.round(Number(order.total_bs || priceUsd * funnel.exchange_rate));
+
+        const newSalePayload = {
+            sale_date: saleDate,
+            week_id: weekId,
+            client_name: order.client_name,
+            product: order.summary_product,
+            price_usd: priceUsd,
+            amount_bs: amountBs,
+            payment_method: order.payment_method || 'Pago Móvil',
+            channel: order.channel || 'Tienda Web',
+            commission_usd: Number((priceUsd * 0.15).toFixed(2)),
+            is_template_row: false
+        };
+
+        await handleAddSale(newSalePayload);
+        setPendingOrders((prev) => prev.filter((o) => o.id !== order.id));
+
+        if (isSupabaseConfigured && supabase && !String(order.id).startsWith('ord-')) {
+            await supabase.from('pending_orders').update({ status: 'confirmed' }).eq('id', order.id);
+        }
+    };
+
+    const handleCancelPendingOrder = async (orderId) => {
+        setPendingOrders((prev) => prev.filter((o) => o.id !== orderId));
+        if (isSupabaseConfigured && supabase && !String(orderId).startsWith('ord-')) {
+            await supabase.from('pending_orders').update({ status: 'cancelled' }).eq('id', orderId);
+        }
+    };
+
+    // Acceso Equipo (PIN 1212 = Encargada | PIN 1256 = Dirección)
+    const handleOpenTeamLogin = () => {
+        if (teamAccessLevel) {
+            setViewMode('internal');
+            setActiveRole(teamAccessLevel === 'ejecutivo' ? 'ejecutivo' : 'vendedor');
+            return;
+        }
+        setPinTargetMode('team');
+        setPinInput('');
+        setPinError('');
+        setShowPinModal(true);
+    };
+
+    const handleSelectInternalRole = (role) => {
         if (role === 'vendedor') {
             setActiveRole('vendedor');
             return;
@@ -113,6 +301,7 @@ export default function App() {
         if (isExecutiveUnlocked) {
             setActiveRole('ejecutivo');
         } else {
+            setPinTargetMode('executive_upgrade');
             setPinInput('');
             setPinError('');
             setShowPinModal(true);
@@ -121,30 +310,50 @@ export default function App() {
 
     const handleVerifyPin = (e) => {
         e.preventDefault();
-        if (pinInput.trim() === ADMIN_PIN) {
-            setIsExecutiveUnlocked(true);
-            sessionStorage.setItem('tiva_exec_unlocked', 'true');
+        const entered = pinInput.trim();
+
+        if (entered === ADMIN_PIN) {
+            setTeamAccessLevel('ejecutivo');
+            sessionStorage.setItem('tiva_team_level', 'ejecutivo');
+            setViewMode('internal');
             setActiveRole('ejecutivo');
             setShowPinModal(false);
             setPinInput('');
             setPinError('');
-        } else {
-            setPinError('PIN incorrecto. Acceso exclusivo para dirección de Tiva Design.');
+            return;
         }
+
+        if (pinTargetMode === 'team' && entered === SELLER_PIN) {
+            setTeamAccessLevel('vendedor');
+            sessionStorage.setItem('tiva_team_level', 'vendedor');
+            setViewMode('internal');
+            setActiveRole('vendedor');
+            setShowPinModal(false);
+            setPinInput('');
+            setPinError('');
+            return;
+        }
+
+        setPinError(
+            pinTargetMode === 'executive_upgrade'
+                ? 'PIN de Dirección incorrecto.'
+                : 'PIN incorrecto. Acceso exclusivo para el equipo de Tiva Design.'
+        );
     };
 
-    const handleLockExecutive = () => {
-        setIsExecutiveUnlocked(false);
-        sessionStorage.removeItem('tiva_exec_unlocked');
+    const handleLogoutTeam = () => {
+        setTeamAccessLevel(null);
+        sessionStorage.removeItem('tiva_team_level');
         setActiveRole('vendedor');
+        setViewMode('store');
     };
 
+    // Actualización manual de tasa en Navbar interna
     const handleUpdateExchangeRate = async (newRate) => {
         const numericRate = Number(newRate);
         if (!numericRate || numericRate <= 0) return;
 
         setFunnel((prev) => ({ ...prev, exchange_rate: numericRate }));
-
         if (isSupabaseConfigured && supabase) {
             await supabase.from('funnel_settings').upsert({
                 id: 1,
@@ -193,7 +402,7 @@ export default function App() {
         }
     };
 
-    // CRUD Gastos Operativos Fijos
+    // CRUD Gastos Fijos
     const handleAddExpense = async (newExpense) => {
         const tempId = `exp-${Date.now()}`;
         const optimistic = { ...newExpense, id: tempId };
@@ -240,81 +449,120 @@ export default function App() {
     };
 
     const displayedSales = auditCleanMode ? sales.filter((s) => !s.is_template_row) : sales;
+    const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
 
     return (
         <div className="tiva-grain min-h-screen text-slate-100">
-            <Navbar
-                activeRole={activeRole}
-                onSelectRole={handleSelectRole}
-                isExecutiveUnlocked={isExecutiveUnlocked}
-                onLockExecutive={handleLockExecutive}
-                auditCleanMode={auditCleanMode}
-                setAuditCleanMode={setAuditCleanMode}
-                isLiveDb={isSupabaseConfigured}
-                exchangeRate={funnel.exchange_rate}
-                onUpdateExchangeRate={handleUpdateExchangeRate}
-            />
-
-            <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-                {activeRole === 'ejecutivo' && isExecutiveUnlocked ? (
-                    <ExecutiveView
-                        sales={displayedSales}
-                        expenses={expenses}
-                        funnel={funnel}
-                        setFunnel={setFunnel}
-                        paidWeeks={paidWeeks}
-                        onToggleWeekPaid={handleToggleWeekPaid}
-                        onDeleteSale={handleDeleteSale}
-                        onAddExpense={handleAddExpense}
-                        onUpdateExpense={handleUpdateExpense}
-                        onDeleteExpense={handleDeleteExpense}
-                    />
-                ) : (
-                    <SellerView
-                        sales={displayedSales}
-                        paidWeeks={paidWeeks}
+            {viewMode === 'store' ? (
+                <>
+                    <StorefrontView
                         exchangeRate={funnel.exchange_rate}
-                        onAddSale={handleAddSale}
-                        onUpdateSale={handleUpdateSale}
-                        onDeleteSale={handleDeleteSale}
-                        canDelete={isExecutiveUnlocked}
+                        bcvSource={bcvSource}
+                        onRefreshBcv={() => syncBcvFromApi(true)}
+                        cartCount={cartCount}
+                        onOpenCart={() => setIsCartOpen(true)}
+                        onAddToCart={handleAddToCart}
+                        onOpenTeamLogin={handleOpenTeamLogin}
                     />
-                )}
-            </main>
+                    <CartDrawer
+                        isOpen={isCartOpen}
+                        onClose={() => setIsCartOpen(false)}
+                        cart={cart}
+                        exchangeRate={funnel.exchange_rate}
+                        onUpdateQty={handleUpdateCartQty}
+                        onRemoveItem={handleRemoveCartItem}
+                        onAddQuickItem={handleAddToCart}
+                        onClearCart={handleClearCart}
+                        onSubmitOrder={handleSubmitStoreOrder}
+                    />
+                </>
+            ) : (
+                <>
+                    <Navbar
+                        activeRole={activeRole}
+                        onSelectRole={handleSelectInternalRole}
+                        isExecutiveUnlocked={isExecutiveUnlocked}
+                        onBackToStore={() => setViewMode('store')}
+                        onLogoutTeam={handleLogoutTeam}
+                        auditCleanMode={auditCleanMode}
+                        setAuditCleanMode={setAuditCleanMode}
+                        isLiveDb={isSupabaseConfigured}
+                        exchangeRate={funnel.exchange_rate}
+                        onUpdateExchangeRate={handleUpdateExchangeRate}
+                        onRefreshBcv={() => syncBcvFromApi(true)}
+                        pendingCount={pendingOrders.length}
+                    />
 
+                    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+                        {activeRole === 'ejecutivo' && isExecutiveUnlocked ? (
+                            <ExecutiveView
+                                sales={displayedSales}
+                                expenses={expenses}
+                                funnel={funnel}
+                                setFunnel={setFunnel}
+                                paidWeeks={paidWeeks}
+                                onToggleWeekPaid={handleToggleWeekPaid}
+                                onDeleteSale={handleDeleteSale}
+                                onAddExpense={handleAddExpense}
+                                onUpdateExpense={handleUpdateExpense}
+                                onDeleteExpense={handleDeleteExpense}
+                            />
+                        ) : (
+                            <SellerView
+                                sales={displayedSales}
+                                paidWeeks={paidWeeks}
+                                pendingOrders={pendingOrders}
+                                exchangeRate={funnel.exchange_rate}
+                                onAddSale={handleAddSale}
+                                onUpdateSale={handleUpdateSale}
+                                onDeleteSale={handleDeleteSale}
+                                onConfirmPendingOrder={handleConfirmPendingOrder}
+                                onCancelPendingOrder={handleCancelPendingOrder}
+                                canDelete={isExecutiveUnlocked}
+                            />
+                        )}
+                    </main>
+                </>
+            )}
+
+            {/* Modal de Acceso Equipo (PIN 1212 / 1256) */}
             {showPinModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-sm rounded-2xl border border-emerald-900/80 bg-[#071917] p-6 shadow-2xl">
+                    <div className="w-full max-w-sm rounded-2xl border border-[#A3E635]/25 bg-[#0A1513] p-6 shadow-2xl">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-400/15 text-lime-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#A3E635]/15 text-[#A3E635]">
                                     <Lock className="h-5 w-5" />
                                 </div>
                                 <div>
-                                    <h3 className="text-sm font-bold text-white">Acceso Ejecutivo</h3>
-                                    <p className="text-[11px] text-emerald-200/70">Ingresa el PIN de administrador</p>
+                                    <h3 className="text-sm font-bold text-white">
+                                        {pinTargetMode === 'executive_upgrade' ? 'Acceso Dirección' : 'Acceso Equipo Tiva'}
+                                    </h3>
+                                    <p className="text-[11px] text-slate-400">
+                                        {pinTargetMode === 'executive_upgrade'
+                                            ? 'Ingresa el PIN de administrador'
+                                            : 'Ingresa tu PIN de Vendedor o Dirección'}
+                                    </p>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setShowPinModal(false)}
-                                className="rounded-lg p-1 text-emerald-200/60 hover:bg-emerald-900/40 hover:text-white"
+                                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
                             >
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
 
                         <form onSubmit={handleVerifyPin} className="mt-5 space-y-4">
-                            <div>
-                                <input
-                                    type="password"
-                                    autoFocus
-                                    placeholder="••••"
-                                    value={pinInput}
-                                    onChange={(e) => setPinInput(e.target.value)}
-                                    className="w-full rounded-xl border border-emerald-900 bg-[#030C0A] px-4 py-2.5 text-center text-lg tracking-[0.4em] text-lime-400 focus:border-lime-400 focus:outline-none"
-                                    required
-                                />
-                            </div>
+                            <input
+                                type="password"
+                                autoFocus
+                                placeholder="••••"
+                                value={pinInput}
+                                onChange={(e) => setPinInput(e.target.value)}
+                                className="w-full rounded-xl border border-white/15 bg-[#050807] px-4 py-2.5 text-center font-mono text-lg tracking-[0.4em] text-[#A3E635] focus:border-[#A3E635] focus:outline-none"
+                                required
+                            />
 
                             {pinError && (
                                 <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300">
@@ -327,15 +575,15 @@ export default function App() {
                                 <button
                                     type="button"
                                     onClick={() => setShowPinModal(false)}
-                                    className="w-1/2 rounded-xl border border-emerald-900 bg-[#030C0A] py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950"
+                                    className="w-1/2 rounded-xl border border-white/10 bg-[#050807] py-2 text-xs font-medium text-slate-300 hover:bg-white/5"
                                 >
                                     Cancelar
                                 </button>
                                 <button
                                     type="submit"
-                                    className="w-1/2 rounded-xl bg-gradient-to-r from-lime-400 to-emerald-400 py-2 text-xs font-extrabold text-[#030C0A] shadow-lg shadow-lime-400/20 hover:brightness-105"
+                                    className="w-1/2 rounded-xl bg-[#A3E635] py-2 text-xs font-extrabold text-[#050807] hover:brightness-105"
                                 >
-                                    Desbloquear
+                                    Ingresar
                                 </button>
                             </div>
                         </form>

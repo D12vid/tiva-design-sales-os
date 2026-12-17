@@ -1,10 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, UserCheck, Database, Lock, Unlock, RefreshCw, Check } from 'lucide-react';
+import {
+    ShieldCheck,
+    UserCheck,
+    Database,
+    Lock,
+    LogOut,
+    RefreshCw,
+    Check,
+    Store
+} from 'lucide-react';
 
 export function TivaLogo({ className = 'h-11 w-11' }) {
     return (
         <div
-            className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-lime-400/40 bg-[#083335] shadow-lg shadow-lime-500/15 ${className}`}
+            className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#A3E635]/40 bg-[#083335] shadow-lg shadow-[#A3E635]/15 ${className}`}
             title="Tiva Design — @tivadesign_"
         >
             <svg viewBox="0 0 120 120" className="h-full w-full p-1.5">
@@ -26,15 +35,19 @@ export default function Navbar({
     activeRole,
     onSelectRole,
     isExecutiveUnlocked,
-    onLockExecutive,
+    onBackToStore,
+    onLogoutTeam,
     auditCleanMode,
     setAuditCleanMode,
     isLiveDb,
     exchangeRate = 1000,
-    onUpdateExchangeRate = () => { }
+    onUpdateExchangeRate = () => { },
+    onRefreshBcv = () => { },
+    pendingCount = 0
 }) {
     const [rateDraft, setRateDraft] = useState(exchangeRate);
     const [savedNotice, setSavedNotice] = useState(false);
+    const [syncing, setSyncing] = useState(false);
 
     useEffect(() => {
         setRateDraft(exchangeRate);
@@ -50,39 +63,57 @@ export default function Navbar({
         }
     };
 
+    const handleAutoSync = async () => {
+        setSyncing(true);
+        await onRefreshBcv();
+        setTimeout(() => setSyncing(false), 450);
+    };
+
     return (
-        <header className="sticky top-0 z-30 border-b border-emerald-900/60 bg-[#030C0A]/90 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050807]/90 backdrop-blur-xl">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
                 <div className="flex items-center gap-3.5">
-                    <TivaLogo className="h-11 w-11" />
+                    <TivaLogo className="h-10 w-10" />
                     <div>
                         <div className="flex items-center gap-2">
-                            <span className="text-lg font-extrabold tracking-tight text-white">
-                                TIVA <span className="text-lime-400">DESIGN</span>
+                            <span className="text-base font-extrabold tracking-tight text-white">
+                                TIVA <span className="text-[#A3E635]">DESIGN</span>
                             </span>
-                            <span className="rounded-full border border-lime-400/35 bg-lime-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-lime-300">
-                                Sales & BI OS
+                            <span className="rounded-full border border-[#A3E635]/35 bg-[#A3E635]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#A3E635]">
+                                SALES OS
                             </span>
                         </div>
-                        <p className="text-xs text-emerald-200/70">
-                            @tivadesign_ • Software • ADS • Diseño Gráfico
+                        <p className="text-[11px] text-slate-400">
+                            Panel Interno • {isExecutiveUnlocked ? 'Dirección' : 'Encargada de Ventas'}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                    {/* Campo Superior de Tasa del Día Bs/USD en Tiempo Real */}
+                <div className="flex flex-wrap items-center gap-2">
+                    {/* Botón volver a la Tienda Pública */}
+                    <button
+                        onClick={onBackToStore}
+                        className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-white transition hover:border-[#A3E635]/50 hover:text-[#A3E635]"
+                    >
+                        <Store className="h-3.5 w-3.5 text-[#A3E635]" />
+                        Ver Tienda
+                    </button>
+
+                    {/* Tasa del Día BCV */}
                     <form
                         onSubmit={handleSaveRate}
-                        className="flex items-center gap-2 rounded-xl border border-lime-400/35 bg-[#071917] px-3 py-1.5 shadow-sm"
-                        title={
-                            isExecutiveUnlocked
-                                ? 'Edita la tasa del día y presiona Enter o el check para sincronizar con el vendedor'
-                                : 'Tasa oficial activa (Desbloquea Ejecutivo para modificarla)'
-                        }
+                        className="flex items-center gap-1.5 rounded-xl border border-[#A3E635]/30 bg-[#0A1513] px-2.5 py-1"
+                        title="Tasa BCV activa"
                     >
-                        <RefreshCw className="h-3.5 w-3.5 text-lime-400" />
-                        <span className="text-[11px] font-semibold text-emerald-100/80">Tasa del Día:</span>
+                        <button
+                            type="button"
+                            onClick={handleAutoSync}
+                            title="Consultar API BCV oficial"
+                            className="rounded p-1 text-[#A3E635] hover:bg-white/5"
+                        >
+                            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                        </button>
+                        <span className="font-mono text-[10px] font-semibold text-slate-400">BCV:</span>
                         <input
                             type="number"
                             step="0.01"
@@ -93,75 +124,74 @@ export default function Navbar({
                                 const val = Number(e.target.value);
                                 if (val > 0) onUpdateExchangeRate(val);
                             }}
-                            className="w-20 rounded-lg border border-emerald-800 bg-[#030C0A] px-2 py-0.5 text-center text-xs font-extrabold text-lime-400 focus:border-lime-400 focus:outline-none"
+                            className="w-20 rounded-lg border border-white/10 bg-[#050807] px-2 py-0.5 text-center font-mono text-xs font-extrabold text-[#A3E635] focus:border-[#A3E635] focus:outline-none"
                         />
-                        <span className="text-[11px] font-bold text-emerald-200/70">Bs/$</span>
                         <button
                             type="submit"
-                            className="rounded-md bg-lime-400/20 p-1 text-lime-300 hover:bg-lime-400/30"
+                            className="rounded-md bg-[#A3E635]/20 p-1 text-[#A3E635] hover:bg-[#A3E635]/30"
                             title="Guardar tasa en Supabase"
                         >
                             <Check className="h-3 w-3" />
                         </button>
-                        {savedNotice && (
-                            <span className="text-[10px] font-bold text-emerald-400">¡Sincronizada!</span>
-                        )}
+                        {savedNotice && <span className="text-[10px] font-bold text-emerald-400">OK</span>}
                     </form>
 
-                    {/* Selector de Rol */}
-                    <div className="flex rounded-xl border border-emerald-900/80 bg-[#071917] p-1">
+                    {/* Selector de Rol Interno */}
+                    <div className="flex rounded-xl border border-white/10 bg-[#0A1513] p-1">
                         <button
                             onClick={() => onSelectRole('vendedor')}
-                            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${activeRole === 'vendedor'
-                                ? 'bg-lime-400 text-[#030C0A] shadow-md shadow-lime-400/20'
-                                : 'text-emerald-100/70 hover:text-white'
+                            className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${activeRole === 'vendedor'
+                                ? 'bg-[#A3E635] text-[#050807]'
+                                : 'text-slate-300 hover:text-white'
                                 }`}
                         >
                             <UserCheck className="h-3.5 w-3.5" />
-                            Panel Vendedor
+                            Vendedor
+                            {pendingCount > 0 && (
+                                <span className="ml-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-bold text-white">
+                                    {pendingCount}
+                                </span>
+                            )}
                         </button>
+
                         <button
                             onClick={() => onSelectRole('ejecutivo')}
-                            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${activeRole === 'ejecutivo'
-                                ? 'bg-gradient-to-r from-lime-400 to-emerald-400 text-[#030C0A] shadow-md shadow-lime-400/25'
-                                : 'text-emerald-100/70 hover:text-white'
+                            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${activeRole === 'ejecutivo'
+                                ? 'bg-[#A3E635] text-[#050807]'
+                                : 'text-slate-300 hover:text-white'
                                 }`}
                         >
                             {isExecutiveUnlocked ? (
                                 <ShieldCheck className="h-3.5 w-3.5" />
                             ) : (
-                                <Lock className="h-3.5 w-3.5 text-lime-400" />
+                                <Lock className="h-3.5 w-3.5 text-[#A3E635]" />
                             )}
-                            Ejecutivo de Ventas
+                            Ejecutivo
                         </button>
                     </div>
 
                     {activeRole === 'ejecutivo' && isExecutiveUnlocked && (
-                        <>
-                            <button
-                                onClick={() => setAuditCleanMode(!auditCleanMode)}
-                                className="rounded-xl border border-emerald-800/80 bg-[#071917] px-3 py-1.5 text-xs font-medium text-emerald-100 hover:border-lime-400/60"
-                            >
-                                {auditCleanMode ? 'Vista Depurada (116 ops)' : 'Hoja Original (121 ops)'}
-                            </button>
-
-                            <button
-                                onClick={onLockExecutive}
-                                title="Bloquear panel ejecutivo"
-                                className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
-                            >
-                                <Unlock className="h-3.5 w-3.5" />
-                                Bloquear
-                            </button>
-                        </>
+                        <button
+                            onClick={() => setAuditCleanMode(!auditCleanMode)}
+                            className="rounded-xl border border-white/10 bg-[#0A1513] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#A3E635]/50"
+                        >
+                            {auditCleanMode ? 'Depurada (116)' : 'Original (121)'}
+                        </button>
                     )}
 
-                    <div className="flex items-center gap-1.5 rounded-xl border border-emerald-900/80 bg-[#071917] px-3 py-1.5 text-xs">
-                        <Database className={`h-3.5 w-3.5 ${isLiveDb ? 'text-lime-400' : 'text-amber-400'}`} />
-                        <span className="font-medium text-emerald-100">
-                            {isLiveDb ? 'Supabase Live' : 'Realtime Local'}
-                        </span>
+                    <div className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-[#0A1513] px-2.5 py-1.5 text-[11px] xl:flex">
+                        <Database className={`h-3.5 w-3.5 ${isLiveDb ? 'text-[#A3E635]' : 'text-amber-400'}`} />
+                        <span className="font-mono text-slate-300">{isLiveDb ? 'Live' : 'Local'}</span>
                     </div>
+
+                    <button
+                        onClick={onLogoutTeam}
+                        title="Cerrar sesión de equipo y volver a la tienda"
+                        className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+                    >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Salir
+                    </button>
                 </div>
             </div>
         </header>
