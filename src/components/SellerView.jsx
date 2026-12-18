@@ -311,8 +311,8 @@ export default function SellerView({
                                 key={w.id}
                                 onClick={() => handleSelectWeekTab(w)}
                                 className={`flex flex-col justify-between rounded-xl border p-2.5 text-left transition ${isSelected
-                                        ? 'border-[#A3E635] bg-[#A3E635]/15 shadow-lg shadow-[#A3E635]/10'
-                                        : 'border-white/10 bg-[#050807] hover:border-white/25'
+                                    ? 'border-[#A3E635] bg-[#A3E635]/15 shadow-lg shadow-[#A3E635]/10'
+                                    : 'border-white/10 bg-[#050807] hover:border-white/25'
                                     }`}
                             >
                                 <div className="flex items-center justify-between">
@@ -377,8 +377,8 @@ export default function SellerView({
                                     type="button"
                                     onClick={() => handleProductChange(item.name)}
                                     className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${active
-                                            ? 'border-[#A3E635] bg-[#A3E635] text-[#050807]'
-                                            : 'border-white/10 bg-[#0A1513] text-slate-200 hover:border-[#A3E635]/50'
+                                        ? 'border-[#A3E635] bg-[#A3E635] text-[#050807]'
+                                        : 'border-white/10 bg-[#0A1513] text-slate-200 hover:border-[#A3E635]/50'
                                         }`}
                                 >
                                     {item.name} (${item.price})

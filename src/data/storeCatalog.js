@@ -2,8 +2,8 @@ export const TIVA_BRAND = {
     name: 'Tiva Design',
     handle: '@tivadesign_',
     instagramUrl: 'https://www.instagram.com/tivadesign_/',
-    whatsappNumber: '584127593226',
-    whatsappDisplay: '0412-7593226',
+    whatsappNumber: '584242298761',
+    whatsappDisplay: '0424-2298761',
     email: 'tivadesignve@gmail.com',
     tagline: 'Tu estudio digital de software y diseño.',
     schedule: 'Todos los días corrido hasta las 10:00 p.m.'
@@ -27,10 +27,10 @@ export const PAYMENT_INFO = {
 };
 
 export const STORE_CATEGORIES = [
-    { id: 'software', code: '01', label: 'Software Pago Único', short: 'Software' },
-    { id: 'combos', code: '02', label: 'Combos de Ahorro', short: 'Combos' },
-    { id: 'diseno', code: '03', label: 'Diseño & Edición', short: 'Diseño' },
-    { id: 'ads', code: '04', label: 'Planes Meta Ads', short: 'Meta Ads' }
+    { id: 'software', code: '01', label: 'Software Pago Único', short: 'Software', image: '/images/prod_adobe.jpg' },
+    { id: 'combos', code: '02', label: 'Combos de Ahorro', short: 'Combos', image: '/images/prod_combos.jpg' },
+    { id: 'diseno', code: '03', label: 'Diseño & Edición', short: 'Diseño', image: '/images/prod_diseno.jpg' },
+    { id: 'ads', code: '04', label: 'Planes Meta Ads', short: 'Meta Ads', image: '/images/prod_ads.jpg' }
 ];
 
 export const META_ADS_PLANS = [
@@ -49,7 +49,7 @@ export const STORE_PRODUCTS = [
         category: 'software',
         code: 'SW-01',
         name: 'Paquete Adobe Creative Cloud 2027',
-        shortName: 'Adobe',
+        shortName: 'Adobe 2027',
         tagline: 'Suite creativa completa preactivada de por vida',
         priceUsd: 7,
         compareAtUsd: null,
@@ -57,6 +57,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Windows & Mac',
         osOptions: ['Windows', 'Mac'],
         deliveryType: 'Google Drive + Guía paso a paso',
+        image: '/images/prod_adobe.jpg',
         description:
             'Accede a las herramientas líderes de diseño, edición de video y retoque fotográfico con un solo pago, sin suscripciones mensuales.',
         highlights: [
@@ -80,6 +81,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Solo Windows',
         osOptions: ['Windows'],
         deliveryType: 'Instalación remota asistida vía AnyDesk',
+        image: '/images/prod_office.jpg',
         description:
             'Cero complicaciones técnicas: nos conectamos de forma segura a tu PC, limpiamos versiones anteriores y dejamos tu Office activado de por vida en minutos.',
         highlights: [
@@ -103,6 +105,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Windows & Mac',
         osOptions: ['Windows', 'Mac'],
         deliveryType: 'Google Drive + Manual paso a paso',
+        image: '/images/prod_autodesk.jpg',
         description:
             'Pack completo para arquitectos, ingenieros civiles y diseñadores 3D con las versiones 2027 listas para descargar e instalar.',
         highlights: [
@@ -126,6 +129,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Windows & Mac',
         osOptions: ['Windows', 'Mac'],
         deliveryType: 'Google Drive + Manual y video guía',
+        image: '/images/prod_corel.jpg',
         description:
             'La herramienta indispensable para imprentas, sublimación, corte láser y diseño vectorial profesional en su versión 2027.',
         highlights: [
@@ -149,6 +153,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Solo Windows',
         osOptions: ['Windows'],
         deliveryType: 'Google Drive + Manual paso a paso',
+        image: '/images/prod_capcut.jpg',
         description:
             'Desbloquea efectos, transiciones, subtítulos y exportación avanzada en PC sin iniciar sesión ni pagar suscripción mensual.',
         highlights: [
@@ -174,6 +179,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Solo Windows',
         osOptions: ['Windows'],
         deliveryType: 'Google Drive + Manuales completos',
+        image: '/images/prod_combos.jpg',
         description:
             'El arsenal completo para diseñadores gráficos, community managers y creadores de contenido en un solo pago.',
         highlights: [
@@ -196,6 +202,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Windows & Mac',
         osOptions: ['Windows', 'Mac'],
         deliveryType: 'Google Drive + Manuales completos',
+        image: '/images/prod_combos.jpg',
         description:
             'Diseñado para estudiantes y profesionales de arquitectura e ingeniería que combinan planos/3D con postproducción visual.',
         highlights: [
@@ -218,6 +225,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Solo Windows',
         osOptions: ['Windows'],
         deliveryType: 'Instalación remota Office + Drive Adobe',
+        image: '/images/prod_combos.jpg',
         description:
             'Equipa tu computadora de trabajo o estudio con toda la suite de oficina instalada remotamente por nosotros más la suite Adobe 2027.',
         highlights: [
@@ -242,6 +250,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Formato 4:5 / 9:16',
         osOptions: [],
         deliveryType: 'Entrega digital en alta resolución (PNG/JPG)',
+        image: '/images/prod_diseno.jpg',
         description:
             'Diseño limpio con dirección visual moderna pensado para captar atención en Instagram, WhatsApp o campañas de Meta Ads.',
         highlights: [
@@ -264,6 +273,7 @@ export const STORE_PRODUCTS = [
         osLabel: '4 Piezas Gráficas',
         osOptions: [],
         deliveryType: 'Entrega digital organizada en alta resolución',
+        image: '/images/prod_diseno.jpg',
         description:
             'Cuatro piezas profesionales con línea gráfica unificada para darle presencia seria y consistente a tu negocio.',
         highlights: [
@@ -286,6 +296,7 @@ export const STORE_PRODUCTS = [
         osLabel: '8 Piezas Totales',
         osOptions: [],
         deliveryType: 'Entrega digital lista para publicar y pautar',
+        image: '/images/prod_diseno.jpg',
         description:
             'Pensado para comercios y marcas personales que publican de forma constante y quieren elevar su imagen de cara al 2027.',
         highlights: [
@@ -308,6 +319,7 @@ export const STORE_PRODUCTS = [
         osLabel: 'Proyecto a Medida',
         osOptions: [],
         deliveryType: 'Cotización cerrada según alcance del proyecto',
+        image: '/images/prod_diseno.jpg',
         description:
             'Construimos tu logotipo e identidad visual desde cero o editamos tus Reels con ritmo ágil y subtítulos limpios.',
         highlights: [

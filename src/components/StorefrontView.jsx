@@ -12,10 +12,7 @@ import {
     Lock,
     ChevronDown,
     Zap,
-    Sparkles,
-    TrendingUp,
-    Layers,
-    Palette
+    TrendingUp
 } from 'lucide-react';
 import { TivaLogo } from './Navbar';
 import {
@@ -42,7 +39,7 @@ export default function StorefrontView({
     const [activeCategory, setActiveCategory] = useState('software');
     const [selectedProductId, setSelectedProductId] = useState('adobe-2027');
     const [selectedOs, setSelectedOs] = useState('Windows');
-    const [selectedAdsPlan, setSelectedAdsPlan] = useState(META_ADS_PLANS[3]); // 7 días ($23)
+    const [selectedAdsPlan, setSelectedAdsPlan] = useState(META_ADS_PLANS[3]);
     const [openFaqIdx, setOpenFaqIdx] = useState(0);
     const [addedToast, setAddedToast] = useState('');
     const [refreshingBcv, setRefreshingBcv] = useState(false);
@@ -74,7 +71,8 @@ export default function StorefrontView({
 
     const handleAddCurrentProduct = () => {
         if (!currentProduct) return;
-        const osToUse = currentProduct.osOptions?.length > 0 ? selectedOs || currentProduct.osOptions[0] : '';
+        const osToUse =
+            currentProduct.osOptions?.length > 0 ? selectedOs || currentProduct.osOptions[0] : '';
         onAddToCart(currentProduct, osToUse);
         triggerToast(`${currentProduct.shortName} agregado al carrito`);
     };
@@ -87,7 +85,7 @@ export default function StorefrontView({
             priceUsd: selectedAdsPlan.priceUsd,
             category: 'ads'
         };
-        onAddToCart(adsItem, `${selectedAdsPlan.reach}`);
+        onAddToCart(adsItem, selectedAdsPlan.reach);
         triggerToast(`Plan Meta Ads (${selectedAdsPlan.days} días) agregado`);
     };
 
@@ -104,7 +102,7 @@ export default function StorefrontView({
 
     return (
         <div className="relative min-h-screen bg-[#050807] text-[#F4F7F5]">
-            {/* Toast flotante al añadir al carrito */}
+            {/* Toast flotante */}
             <AnimatePresence>
                 {addedToast && (
                     <motion.div
@@ -127,7 +125,7 @@ export default function StorefrontView({
                 )}
             </AnimatePresence>
 
-            {/* NAVBAR FLOTANTE TIPO PÍLDORA (Estilo Nextec adaptado a Tiva) */}
+            {/* NAVBAR FLOTANTE TIPO PÍLDORA */}
             <div className="fixed left-0 right-0 top-4 z-40 px-4">
                 <nav className="tiva-glass mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-full px-3.5 py-2 shadow-2xl shadow-black/60 sm:px-5">
                     <a href="#inicio" className="flex items-center gap-2.5">
@@ -155,7 +153,6 @@ export default function StorefrontView({
                     </div>
 
                     <div className="flex items-center gap-2">
-                        {/* Indicador BCV Live */}
                         <button
                             onClick={handleManualBcvSync}
                             title="Actualizar tasa BCV oficial"
@@ -203,12 +200,11 @@ export default function StorefrontView({
                 </nav>
             </div>
 
-            {/* SECCIÓN 01 · HERO CINEMATOGRÁFICO CON TOPOGRAFÍA SVG */}
+            {/* SECCIÓN 01 · HERO CINEMATOGRÁFICO */}
             <section
                 id="inicio"
                 className="relative flex min-h-[92vh] flex-col justify-between overflow-hidden px-4 pb-10 pt-28 sm:px-6 lg:pt-32"
             >
-                {/* Fondo topográfico concéntrico SVG (estilo Nextec en Lima/Petróleo) */}
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                     <svg
                         viewBox="0 0 1440 900"
@@ -245,7 +241,6 @@ export default function StorefrontView({
                 </div>
 
                 <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-12 lg:grid-cols-12">
-                    {/* Izquierda: Copy & CTAs */}
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -270,10 +265,10 @@ export default function StorefrontView({
                             pedido en segundos.
                         </p>
 
-                        {/* Badge BCV móvil */}
                         <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#A3E635]/25 bg-[#0A1513] px-3.5 py-1.5 font-mono text-[11px] text-slate-300 sm:hidden">
                             <span className="h-2 w-2 rounded-full bg-[#A3E635]" />
-                            Tasa BCV activa: <strong className="text-[#A3E635]">{Number(exchangeRate).toFixed(2)} Bs/$</strong>
+                            Tasa BCV activa:{' '}
+                            <strong className="text-[#A3E635]">{Number(exchangeRate).toFixed(2)} Bs/$</strong>
                         </div>
 
                         <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -298,7 +293,6 @@ export default function StorefrontView({
                             </motion.a>
                         </div>
 
-                        {/* Micro-métricas de confianza */}
                         <div className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6">
                             <div>
                                 <p className="font-mono text-lg font-extrabold text-white">Pago Único</p>
@@ -317,7 +311,6 @@ export default function StorefrontView({
                         </div>
                     </motion.div>
 
-                    {/* Derecha: Pieza Protagonista 3D del Wordmark Oficial Tiva */}
                     <motion.div
                         initial={{ opacity: 0, scale: 0.92 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -325,21 +318,25 @@ export default function StorefrontView({
                         className="relative flex items-center justify-center lg:col-span-5"
                     >
                         <div className="relative flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
-                            {/* Anillos orbitantes */}
                             <div className="absolute inset-0 rounded-full border border-[#A3E635]/20" />
                             <div className="absolute inset-6 rounded-full border border-dashed border-emerald-400/20" />
 
-                            {/* Emblema 3D elevado con tu Wordmark original Tiva */}
                             <motion.div
                                 animate={{ y: [0, -8, 0] }}
                                 transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
                                 className="relative flex h-48 w-48 items-center justify-center rounded-[2rem] border border-[#A3E635]/40 bg-gradient-to-br from-[#083335] via-[#042F2E] to-[#050807] p-6 shadow-[0_25px_70px_-15px_rgba(163,230,53,0.35)] sm:h-56 sm:w-56"
                             >
-                                <svg viewBox="0 0 120 120" className="h-full w-full drop-shadow-[0_8px_18px_rgba(0,0,0,0.6)]">
+                                <svg
+                                    viewBox="0 0 120 120"
+                                    className="h-full w-full drop-shadow-[0_8px_18px_rgba(0,0,0,0.6)]"
+                                >
                                     <path d="M 14 43 Q 62 30 106 44 L 105 53 Q 62 41 14 52 Z" fill="#F8FAFC" />
                                     <rect x="22" y="47" width="13" height="36" rx="2" fill="#F8FAFC" />
                                     <rect x="43" y="54" width="11" height="29" rx="2" fill="#F8FAFC" />
-                                    <path d="M 59 54 L 69.5 54 L 74 73 L 78.5 54 L 89 54 L 79 83 L 69 83 Z" fill="#F8FAFC" />
+                                    <path
+                                        d="M 59 54 L 69.5 54 L 74 73 L 78.5 54 L 89 54 L 79 83 L 69 83 Z"
+                                        fill="#F8FAFC"
+                                    />
                                     <path
                                         d="M 92 58 Q 99 53 107 58 L 107 83 L 98 83 L 98 80 Q 94 84 89.5 81 Q 85.5 77 89.5 70.5 Q 93.5 66 99 67 L 99 62 Q 95 60 92 63 Z M 98 72.5 Q 94 72.5 94 75.5 Q 94 77.5 98 76.5 Z"
                                         fill="#F8FAFC"
@@ -350,20 +347,22 @@ export default function StorefrontView({
                                 </span>
                             </motion.div>
 
-                            {/* Chips flotantes técnicos */}
                             <div className="tiva-glass absolute -left-2 bottom-6 rounded-xl px-3 py-2 text-[11px] shadow-xl">
-                                <span className="block font-mono text-[9px] uppercase text-[#A3E635]">Entrega Directa</span>
+                                <span className="block font-mono text-[9px] uppercase text-[#A3E635]">
+                                    Entrega Directa
+                                </span>
                                 <strong className="text-white">Google Drive & AnyDesk</strong>
                             </div>
                             <div className="tiva-glass absolute -right-2 top-8 rounded-xl px-3 py-2 text-[11px] shadow-xl">
-                                <span className="block font-mono text-[9px] uppercase text-[#A3E635]">Garantía Activa</span>
+                                <span className="block font-mono text-[9px] uppercase text-[#A3E635]">
+                                    Garantía Activa
+                                </span>
                                 <strong className="text-white">Windows & macOS</strong>
                             </div>
                         </div>
                     </motion.div>
                 </div>
 
-                {/* Barra inferior numerada estilo Nextec */}
                 <div className="relative z-10 mx-auto mt-10 flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                         {STORE_CATEGORIES.map((cat) => (
@@ -386,7 +385,7 @@ export default function StorefrontView({
                 </div>
             </section>
 
-            {/* SECCIÓN 02 · EXPLORADOR INTERACTIVO DE SOLUCIONES (Estilo Nextec + Carrito) */}
+            {/* SECCIÓN 02 · EXPLORADOR INTERACTIVO DE SOLUCIONES */}
             <section id="soluciones" className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6">
                 <div className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
                     <div>
@@ -398,7 +397,6 @@ export default function StorefrontView({
                         </h2>
                     </div>
 
-                    {/* Tabs de Categorías con indicador animado */}
                     <div className="flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-[#0A1513] p-1.5">
                         {STORE_CATEGORIES.map((cat) => {
                             const active = activeCategory === cat.id;
@@ -426,7 +424,6 @@ export default function StorefrontView({
                     </div>
                 </div>
 
-                {/* Vista Especial: 04 PLANES META ADS (Selector de 4 a 9 días) */}
                 {activeCategory === 'ads' ? (
                     <motion.div
                         key="ads-explorer"
@@ -435,7 +432,6 @@ export default function StorefrontView({
                         transition={{ duration: 0.35, ease: SMOOTH_EASE }}
                         className="grid grid-cols-1 gap-6 lg:grid-cols-12"
                     >
-                        {/* Izquierda: Selector de Días 4 a 9 */}
                         <div className="space-y-2.5 lg:col-span-5">
                             {META_ADS_PLANS.map((plan) => {
                                 const isSelected = selectedAdsPlan.id === plan.id;
@@ -472,7 +468,6 @@ export default function StorefrontView({
                             })}
                         </div>
 
-                        {/* Derecha: Tarjeta Detalle del Plan de Ads */}
                         <div className="flex flex-col justify-between rounded-3xl border border-[#A3E635]/25 bg-[#0A1513] p-6 sm:p-8 lg:col-span-7">
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
@@ -510,7 +505,7 @@ export default function StorefrontView({
                                         'Reporte final de resultados y recomendaciones'
                                     ].map((item) => (
                                         <li key={item} className="flex items-start gap-2.5">
-                                            <span className="mt-1 font-mono font-bold text-[#A3E635]">—</span>
+                                            <span className="font-mono font-bold text-[#A3E635]">—</span>
                                             <span>{item}</span>
                                         </li>
                                     ))}
@@ -539,9 +534,7 @@ export default function StorefrontView({
                         </div>
                     </motion.div>
                 ) : (
-                    /* Vista Explorador 2 Columnas para Software, Combos y Diseño */
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                        {/* Columna Izquierda: Lista vertical de productos */}
                         <div className="space-y-2.5 lg:col-span-5">
                             {categoryProducts.map((prod) => {
                                 const isSelected = currentProduct?.id === prod.id;
@@ -581,7 +574,6 @@ export default function StorefrontView({
                             })}
                         </div>
 
-                        {/* Columna Derecha: Tarjeta de Detalle Animada */}
                         <div className="lg:col-span-7">
                             <AnimatePresence mode="wait">
                                 {currentProduct && (
@@ -621,7 +613,6 @@ export default function StorefrontView({
                                                 {currentProduct.description}
                                             </p>
 
-                                            {/* Selector de Sistema Operativo si aplica Win & Mac */}
                                             {currentProduct.osOptions?.length > 0 && (
                                                 <div className="mt-5">
                                                     <span className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -646,7 +637,6 @@ export default function StorefrontView({
                                                 </div>
                                             )}
 
-                                            {/* Beneficios con guion lima estilo Nextec */}
                                             <ul className="mt-6 space-y-2.5 text-xs text-slate-200 sm:text-sm">
                                                 {currentProduct.highlights.map((h) => (
                                                     <li key={h} className="flex items-start gap-2.5">
@@ -664,7 +654,6 @@ export default function StorefrontView({
                                             </div>
                                         </div>
 
-                                        {/* Footer de precio y botón agregar */}
                                         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6">
                                             <div>
                                                 <div className="flex items-baseline gap-2">
