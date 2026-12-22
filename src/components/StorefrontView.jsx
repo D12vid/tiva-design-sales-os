@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     ShoppingBag,
@@ -203,6 +203,61 @@ export default function StorefrontView({
     const [openFaqIdx, setOpenFaqIdx] = useState(0);
     const [addedToast, setAddedToast] = useState('');
     const [refreshingBcv, setRefreshingBcv] = useState(false);
+    // Deep Links para anuncios de Meta Ads (ej: /?p=adobe, /?p=office, /?p=ads-7)
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const rawParam = (params.get('p') || params.get('producto') || '').toLowerCase().trim();
+        if (!rawParam) return;
+
+        const productAliases = {
+            adobe: 'adobe-2027',
+            'adobe-2027': 'adobe-2027',
+            office: 'office-pro',
+            'office-pro': 'office-pro',
+            autodesk: 'autodesk-2027',
+            'autodesk-2027': 'autodesk-2027',
+            corel: 'corel-2027',
+            coreldraw: 'corel-2027',
+            'corel-2027': 'corel-2027',
+            capcut: 'capcut-pro',
+            'capcut-pro': 'capcut-pro',
+            combos: 'combo-creativo',
+            'combo-creativo': 'combo-creativo',
+            'combo-arquitectura': 'combo-arquitectura',
+            'combo-oficina': 'combo-oficina',
+            diseno: 'flyer-individual',
+            flyer: 'flyer-individual',
+            'pack-emprendedor': 'pack-emprendedor',
+            'pack-marca': 'pack-marca',
+            identidad: 'identidad-reels'
+        };
+
+        const adsMatch = rawParam.match(/^ads(?:-?(\d)d?)?$/);
+        if (adsMatch) {
+            setActiveCategory('ads');
+            if (adsMatch[1]) {
+                const matchedPlan = META_ADS_PLANS.find((pl) => pl.days === Number(adsMatch[1]));
+                if (matchedPlan) setSelectedAdsPlan(matchedPlan);
+            }
+            setTimeout(() => {
+                document.getElementById('soluciones')?.scrollIntoView({ behavior: 'smooth' });
+            }, 220);
+            return;
+        }
+
+        const targetId = productAliases[rawParam];
+        if (targetId) {
+            const found = STORE_PRODUCTS.find((prod) => prod.id === targetId);
+            if (found) {
+                setActiveCategory(found.category);
+                setSelectedProductId(found.id);
+                setSelectedOs(found.osOptions?.[0] || '');
+                setTimeout(() => {
+                    document.getElementById('soluciones')?.scrollIntoView({ behavior: 'smooth' });
+                }, 220);
+            }
+        }
+    }, []);
 
     const categoryProducts = STORE_PRODUCTS.filter((p) => p.category === activeCategory);
     const currentProduct =

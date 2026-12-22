@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     X,
@@ -11,12 +11,15 @@ import {
     ShoppingBag,
     Sparkles,
     CheckCircle2,
-    ExternalLink
+    ExternalLink,
+    ClipboardCheck,
+    Monitor
 } from 'lucide-react';
 import { PAYMENT_INFO, TIVA_BRAND, STORE_PRODUCTS } from '../data/storeCatalog';
 import { formatBs } from '../lib/bcvApi';
 
 const SMOOTH_EASE = [0.22, 1, 0.36, 1];
+const CUSTOMER_CACHE_KEY = 'tiva_customer_draft_v1';
 
 export default function CartDrawer({
     isOpen,
@@ -29,22 +32,63 @@ export default function CartDrawer({
     onClearCart,
     onSubmitOrder
 }) {
-    const [clientName, setClientName] = useState('');
-    const [clientEmail, setClientEmail] = useState('');
+    const [clientName, setClientName] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem(CUSTOMER_CACHE_KEY) || '{}').name || '';
+        } catch {
+            return '';
+        }
+    });
+    const [clientEmail, setClientEmail] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem(CUSTOMER_CACHE_KEY) || '{}').email || '';
+        } catch {
+            return '';
+        }
+    });
     const [paymentMethod, setPaymentMethod] = useState('Pago Móvil');
     const [copiedKey, setCopiedKey] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState('');
     const [submittedOrder, setSubmittedOrder] = useState(null);
 
+    useEffect(() => {
+        try {
+            localStorage.setItem(
+                CUSTOMER_CACHE_KEY,
+                JSON.stringify({ name: clientName, email: clientEmail })
+            );
+        } catch {
+            // Ignorar si storage está deshabilitado
+        }
+    }, [clientName, clientEmail]);
+
     const totalUsd = cart.reduce((acc, item) => acc + Number(item.priceUsd) * item.qty, 0);
     const totalBsNum = Number((totalUsd * Number(exchangeRate || 1000)).toFixed(2));
     const totalBsFormatted = formatBs(totalUsd, exchangeRate);
+
+    // Mostrar campo Gmail solo cuando hay software/combos con entrega por Google Drive
+    const needsDriveEmail = cart.some((item) => {
+        const prod = STORE_PRODUCTS.find((p) => p.id === item.productId);
+        if (!prod) return false;
+        return (prod.category === 'software' || prod.category === 'combos') && item.productId !== 'office-pro';
+    });
+
+    const hasRemoteOffice = cart.some(
+        (item) => item.productId === 'office-pro' || item.productId === 'combo-oficina'
+    );
 
     const hasAdobe = cart.some((i) => i.productId === 'adobe-2027');
     const hasCapcut = cart.some((i) => i.productId === 'capcut-pro');
     const capcutProduct = STORE_PRODUCTS.find((p) => p.id === 'capcut-pro');
     const showUpsell = hasAdobe && !hasCapcut && capcutProduct;
+
+    const fullPagoMovilText =
+        `Pago Móvil — Tiva Design\n` +
+        `Banco: ${PAYMENT_INFO.pagoMovil.bank}\n` +
+        `Teléfono: ${PAYMENT_INFO.pagoMovil.phone}\n` +
+        `Cédula: ${PAYMENT_INFO.pagoMovil.idNumber}\n` +
+        `Monto: ${totalBsFormatted} Bs`;
 
     const handleCopy = (key, text) => {
         navigator.clipboard?.writeText(text);
@@ -61,11 +105,14 @@ export default function CartDrawer({
             })
             .join('\n');
 
+        const emailLine =
+            needsDriveEmail && clientEmail.trim() ? `📧 *Correo Gmail:* ${clientEmail.trim()}\n` : '';
+
         const msg =
             `¡Hola *Tiva Design*! 👋 Quiero confirmar mi pedido desde la Tienda Web:\n\n` +
             `🧾 *Código:* ${orderCode}\n` +
             `👤 *Cliente:* ${clientName.trim()}\n` +
-            (clientEmail.trim() ? `📧 *Correo Gmail:* ${clientEmail.trim()}\n` : '') +
+            emailLine +
             `💳 *Método de pago:* ${paymentMethod}\n\n` +
             `📦 *Detalle del pedido:*\n${itemsLines}\n\n` +
             `💵 *Total USD:* $${totalUsd.toFixed(2)} USD\n` +
@@ -96,7 +143,7 @@ export default function CartDrawer({
         const payload = {
             order_code: orderCode,
             client_name: clientName.trim(),
-            client_email: clientEmail.trim() || null,
+            client_email: needsDriveEmail && clientEmail.trim() ? clientEmail.trim() : null,
             os_platform: primaryOs,
             items: cart,
             summary_product: summaryProduct,
@@ -109,7 +156,10 @@ export default function CartDrawer({
         };
 
         try {
-            await onSubmitOrder(payload);
+            await Promise.race([
+                onSubmitOrder(payload),
+                new Promise((resolve) => setTimeout(resolve, 1200))
+            ]);
         } catch (err) {
             console.warn('No se pudo registrar pedido pendiente, abriendo WhatsApp:', err);
         }
@@ -117,7 +167,12 @@ export default function CartDrawer({
         const waUrl = buildWhatsAppUrl(orderCode);
         setSubmittedOrder({ orderCode, waUrl });
         setSubmitting(false);
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+        // Compatible con navegadores internos de Instagram y Facebook
+        const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
+        if (!popup) {
+            window.location.href = waUrl;
+        }
     };
 
     const handleResetAfterOrder = () => {
@@ -168,7 +223,7 @@ export default function CartDrawer({
                         </div>
 
                         {/* Body */}
-                        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+                        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
                             {submittedOrder ? (
                                 <div className="flex flex-col items-center justify-center rounded-2xl border border-[#A3E635]/30 bg-[#0A1513] p-6 text-center">
                                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#A3E635]/15 text-[#A3E635]">
@@ -181,7 +236,8 @@ export default function CartDrawer({
                                         ¡Tu pedido está listo en WhatsApp!
                                     </h3>
                                     <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                                        Si WhatsApp no se abrió automáticamente, pulsa el botón de abajo y envía tu comprobante para activar tu entrega inmediata.
+                                        Si WhatsApp no se abrió automáticamente, pulsa el botón de abajo y envía tu
+                                        comprobante para activar tu entrega inmediata.
                                     </p>
                                     <div className="mt-5 flex w-full flex-col gap-2">
                                         <a
@@ -291,9 +347,9 @@ export default function CartDrawer({
                                         </div>
                                     )}
 
-                                    {/* Datos del cliente */}
+                                    {/* Formulario rápido */}
                                     <form id="tiva-checkout-form" onSubmit={handleCheckout} className="space-y-3">
-                                        <div className="rounded-xl border border-white/10 bg-[#0A1513] p-4 space-y-3">
+                                        <div className="space-y-3 rounded-xl border border-white/10 bg-[#0A1513] p-4">
                                             <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#A3E635]">
                                                 01 · Tus Datos para Entrega
                                             </p>
@@ -318,18 +374,29 @@ export default function CartDrawer({
                                                 />
                                             </div>
 
-                                            <div>
-                                                <label className="mb-1 block text-[11px] text-slate-400">
-                                                    Correo Gmail (para enviarte el Google Drive)
-                                                </label>
-                                                <input
-                                                    type="email"
-                                                    placeholder="tucorreo@gmail.com"
-                                                    value={clientEmail}
-                                                    onChange={(e) => setClientEmail(e.target.value)}
-                                                    className="w-full rounded-xl border border-white/10 bg-[#050807] px-3 py-2 text-xs text-white placeholder-slate-600 focus:border-[#A3E635] focus:outline-none"
-                                                />
-                                            </div>
+                                            {needsDriveEmail && (
+                                                <div>
+                                                    <label className="mb-1 block text-[11px] text-slate-400">
+                                                        Correo Gmail (para enviarte el Google Drive)
+                                                    </label>
+                                                    <input
+                                                        type="email"
+                                                        placeholder="tucorreo@gmail.com"
+                                                        value={clientEmail}
+                                                        onChange={(e) => setClientEmail(e.target.value)}
+                                                        className="w-full rounded-xl border border-white/10 bg-[#050807] px-3 py-2 text-xs text-white placeholder-slate-600 focus:border-[#A3E635] focus:outline-none"
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {hasRemoteOffice && (
+                                                <div className="flex items-start gap-2 rounded-lg border border-[#A3E635]/20 bg-[#050807] p-2.5 text-[11px] text-slate-300">
+                                                    <Monitor className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A3E635]" />
+                                                    <span>
+                                                        Tu Office incluye <strong className="text-white">instalación remota vía AnyDesk</strong>. Coordinamos la conexión apenas confirmes por WhatsApp.
+                                                    </span>
+                                                </div>
+                                            )}
 
                                             <div>
                                                 <label className="mb-1.5 block text-[11px] text-slate-400">
@@ -353,11 +420,30 @@ export default function CartDrawer({
                                             </div>
                                         </div>
 
-                                        {/* Datos de Pago Visibles y Copiables */}
-                                        <div className="rounded-xl border border-[#A3E635]/25 bg-[#0A1513] p-4 space-y-2.5">
-                                            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#A3E635]">
-                                                02 · Datos Oficiales de Pago
-                                            </p>
+                                        {/* Datos de Pago Visibles + Copiado en 1 Toque */}
+                                        <div className="space-y-2.5 rounded-xl border border-[#A3E635]/25 bg-[#0A1513] p-4">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#A3E635]">
+                                                    02 · Datos Oficiales de Pago
+                                                </p>
+                                                {paymentMethod === 'Pago Móvil' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleCopy('pm-all', fullPagoMovilText)}
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-[#A3E635]/35 bg-[#A3E635]/15 px-2.5 py-1 text-[10px] font-extrabold text-[#A3E635] transition hover:bg-[#A3E635]/25"
+                                                    >
+                                                        {copiedKey === 'pm-all' ? (
+                                                            <>
+                                                                <ClipboardCheck className="h-3 w-3" /> ¡Copiado!
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <Copy className="h-3 w-3" /> Copiar todo
+                                                            </>
+                                                        )}
+                                                    </button>
+                                                )}
+                                            </div>
 
                                             {paymentMethod === 'Pago Móvil' && (
                                                 <div className="space-y-1.5 rounded-lg border border-white/10 bg-[#050807] p-3 text-xs">
@@ -399,7 +485,7 @@ export default function CartDrawer({
                                                         <span className="text-slate-400">Monto exacto:</span>
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleCopy('pm-bs', String(totalBsNum))}
+                                                            onClick={() => handleCopy('pm-bs', totalBsNum.toFixed(2))}
                                                             className="inline-flex items-center gap-1.5 font-mono font-bold text-[#A3E635]"
                                                         >
                                                             {totalBsFormatted} Bs
@@ -483,7 +569,9 @@ export default function CartDrawer({
                                         </span>
                                     </div>
                                     <div className="text-right">
-                                        <span className="block font-mono text-[10px] text-slate-400">Equivalente BCV</span>
+                                        <span className="block font-mono text-[10px] text-slate-400">
+                                            Equivalente BCV
+                                        </span>
                                         <span className="font-mono text-sm font-bold text-[#A3E635]">
                                             {totalBsFormatted} Bs
                                         </span>
