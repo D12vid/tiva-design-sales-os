@@ -228,6 +228,27 @@ export default function App() {
 
     const handleClearCart = () => setCart([]);
 
+    const handleBuyNow = (product, osOption = '') => {
+        const cartKey = `${product.id}__${osOption || 'std'}`;
+        setCart((prev) => {
+            const exists = prev.some((i) => i.cartKey === cartKey);
+            if (exists) return prev;
+            return [
+                ...prev,
+                {
+                    cartKey,
+                    productId: product.id,
+                    name: product.name,
+                    shortName: product.shortName || product.name,
+                    priceUsd: Number(product.priceUsd),
+                    os: osOption,
+                    qty: 1
+                }
+            ];
+        });
+        setIsCartOpen(true);
+    };
+
     // Registro de pedido pendiente desde la Tienda Virtual
     const handleSubmitStoreOrder = async (payload) => {
         const tempOrder = {
@@ -450,6 +471,7 @@ export default function App() {
 
     const displayedSales = auditCleanMode ? sales.filter((s) => !s.is_template_row) : sales;
     const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
+    const cartTotalUsd = cart.reduce((acc, item) => acc + Number(item.priceUsd || 0) * item.qty, 0);
 
     return (
         <div className="tiva-grain min-h-screen text-slate-100">
@@ -460,8 +482,10 @@ export default function App() {
                         bcvSource={bcvSource}
                         onRefreshBcv={() => syncBcvFromApi(true)}
                         cartCount={cartCount}
+                        cartTotalUsd={cartTotalUsd}
                         onOpenCart={() => setIsCartOpen(true)}
                         onAddToCart={handleAddToCart}
+                        onBuyNow={handleBuyNow}
                         onOpenTeamLogin={handleOpenTeamLogin}
                     />
                     <CartDrawer
