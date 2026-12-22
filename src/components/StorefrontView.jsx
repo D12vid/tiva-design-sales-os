@@ -12,7 +12,8 @@ import {
     Lock,
     ChevronDown,
     Zap,
-    TrendingUp
+    TrendingUp,
+    Package
 } from 'lucide-react';
 import { TivaLogo } from './Navbar';
 import {
@@ -26,6 +27,155 @@ import {
 import { formatBs } from '../lib/bcvApi';
 
 const SMOOTH_EASE = [0.22, 1, 0.36, 1];
+
+function ProductThumbnail({ src, alt }) {
+    const [failed, setFailed] = useState(false);
+
+    if (!src || failed) {
+        return (
+            <div className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#050807] text-[#A3E635]/70">
+                <Package className="h-4 w-4" />
+            </div>
+        );
+    }
+
+    return (
+        <div className="h-12 w-10 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black p-0.5">
+            <img
+                src={src}
+                alt={alt}
+                loading="lazy"
+                onError={() => setFailed(true)}
+                className="h-full w-full object-contain"
+            />
+        </div>
+    );
+}
+
+function ProductVisualShowcase({ product }) {
+    const [failedSingle, setFailedSingle] = useState(false);
+
+    if (product.bundleImages?.length > 1) {
+        return (
+            <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black p-4 sm:h-64">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(163,230,53,0.12),transparent_68%)]" />
+                <div className="relative flex items-center justify-center">
+                    <img
+                        src={product.bundleImages[0]}
+                        alt={product.name}
+                        className="relative z-10 h-44 w-auto -mr-6 -rotate-3 object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.9)] transition duration-500 hover:scale-105 sm:h-52"
+                    />
+                    <img
+                        src={product.bundleImages[1]}
+                        alt={product.name}
+                        className="relative z-20 h-44 w-auto rotate-3 object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.9)] transition duration-500 hover:scale-105 sm:h-52"
+                    />
+                </div>
+            </div>
+        );
+    }
+
+    if (!product.image || failedSingle) {
+        return null;
+    }
+
+    return (
+        <div className="relative flex h-56 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black p-4 sm:h-64">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(163,230,53,0.12),transparent_68%)]" />
+            <img
+                src={product.image}
+                alt={product.name}
+                onError={() => setFailedSingle(true)}
+                className="relative z-10 h-full w-auto max-w-full object-contain transition duration-500 hover:scale-105"
+            />
+        </div>
+    );
+}
+
+function HeroVisual() {
+    const [heroImgFailed, setHeroImgFailed] = useState(false);
+
+    if (!heroImgFailed && TIVA_BRAND.heroImage) {
+        return (
+            <div className="relative mx-auto w-full max-w-md lg:max-w-lg">
+                <div className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-[#A3E635]/15 blur-3xl" />
+                <motion.div
+                    animate={{ y: [0, -8, 0] }}
+                    transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
+                    className="relative overflow-hidden rounded-3xl border border-[#A3E635]/30 bg-black shadow-[0_25px_70px_-15px_rgba(163,230,53,0.28)]"
+                >
+                    <img
+                        src={TIVA_BRAND.heroImage}
+                        alt="Tiva Design — Soluciones Digitales"
+                        onError={() => setHeroImgFailed(true)}
+                        className="h-auto w-full object-cover"
+                    />
+                </motion.div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="relative mx-auto flex w-full max-w-md flex-col items-center">
+            <div className="pointer-events-none absolute -inset-4 rounded-full bg-[#A3E635]/12 blur-3xl" />
+
+            <motion.div
+                animate={{ y: [0, -8, 0] }}
+                transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
+                className="relative w-full overflow-hidden rounded-3xl border border-[#A3E635]/30 bg-black p-5 shadow-[0_25px_70px_-15px_rgba(163,230,53,0.28)]"
+            >
+                <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <div className="flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-rose-500/70" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#A3E635]" />
+                    </div>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        CATÁLOGO 2027 · EN STOCK
+                    </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                    {[
+                        { src: '/images/adobe-2027.jpg', label: 'Adobe 2027' },
+                        { src: '/images/office-pro.jpg', label: 'Office Pro' },
+                        { src: '/images/autodesk-2027.jpg', label: 'Autodesk 2027' },
+                        { src: '/images/coreldraw-2027.jpg', label: 'CorelDRAW 2027' }
+                    ].map((box) => (
+                        <div
+                            key={box.label}
+                            className="flex flex-col items-center rounded-2xl border border-white/10 bg-[#050807] p-2.5"
+                        >
+                            <img
+                                src={box.src}
+                                alt={box.label}
+                                className="h-28 w-auto object-contain transition duration-300 hover:scale-105"
+                            />
+                            <span className="mt-1.5 font-mono text-[10px] font-semibold text-slate-300">
+                                {box.label}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            </motion.div>
+
+            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                <div className="tiva-glass rounded-xl px-3 py-2 text-[11px]">
+                    <span className="block font-mono text-[9px] uppercase text-[#A3E635]">
+                        Entrega Directa
+                    </span>
+                    <strong className="text-white">Google Drive & AnyDesk</strong>
+                </div>
+                <div className="tiva-glass rounded-xl px-3 py-2 text-[11px]">
+                    <span className="block font-mono text-[9px] uppercase text-[#A3E635]">
+                        Garantía Activa
+                    </span>
+                    <strong className="text-white">Windows & macOS</strong>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export default function StorefrontView({
     exchangeRate,
@@ -245,7 +395,7 @@ export default function StorefrontView({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.55, ease: SMOOTH_EASE }}
-                        className="lg:col-span-7"
+                        className="lg:col-span-6"
                     >
                         <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#A3E635]">
                             <span className="h-[1px] w-7 bg-[#A3E635]" />
@@ -312,54 +462,12 @@ export default function StorefrontView({
                     </motion.div>
 
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.92 }}
+                        initial={{ opacity: 0, scale: 0.94 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ duration: 0.65, ease: SMOOTH_EASE, delay: 0.1 }}
-                        className="relative flex items-center justify-center lg:col-span-5"
+                        className="relative flex items-center justify-center lg:col-span-6"
                     >
-                        <div className="relative flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
-                            <div className="absolute inset-0 rounded-full border border-[#A3E635]/20" />
-                            <div className="absolute inset-6 rounded-full border border-dashed border-emerald-400/20" />
-
-                            <motion.div
-                                animate={{ y: [0, -8, 0] }}
-                                transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-                                className="relative flex h-48 w-48 items-center justify-center rounded-[2rem] border border-[#A3E635]/40 bg-gradient-to-br from-[#083335] via-[#042F2E] to-[#050807] p-6 shadow-[0_25px_70px_-15px_rgba(163,230,53,0.35)] sm:h-56 sm:w-56"
-                            >
-                                <svg
-                                    viewBox="0 0 120 120"
-                                    className="h-full w-full drop-shadow-[0_8px_18px_rgba(0,0,0,0.6)]"
-                                >
-                                    <path d="M 14 43 Q 62 30 106 44 L 105 53 Q 62 41 14 52 Z" fill="#F8FAFC" />
-                                    <rect x="22" y="47" width="13" height="36" rx="2" fill="#F8FAFC" />
-                                    <rect x="43" y="54" width="11" height="29" rx="2" fill="#F8FAFC" />
-                                    <path
-                                        d="M 59 54 L 69.5 54 L 74 73 L 78.5 54 L 89 54 L 79 83 L 69 83 Z"
-                                        fill="#F8FAFC"
-                                    />
-                                    <path
-                                        d="M 92 58 Q 99 53 107 58 L 107 83 L 98 83 L 98 80 Q 94 84 89.5 81 Q 85.5 77 89.5 70.5 Q 93.5 66 99 67 L 99 62 Q 95 60 92 63 Z M 98 72.5 Q 94 72.5 94 75.5 Q 94 77.5 98 76.5 Z"
-                                        fill="#F8FAFC"
-                                    />
-                                </svg>
-                                <span className="absolute -right-3 -top-3 rounded-full bg-[#A3E635] px-2.5 py-1 font-mono text-[10px] font-extrabold text-[#050807] shadow-lg">
-                                    2027
-                                </span>
-                            </motion.div>
-
-                            <div className="tiva-glass absolute -left-2 bottom-6 rounded-xl px-3 py-2 text-[11px] shadow-xl">
-                                <span className="block font-mono text-[9px] uppercase text-[#A3E635]">
-                                    Entrega Directa
-                                </span>
-                                <strong className="text-white">Google Drive & AnyDesk</strong>
-                            </div>
-                            <div className="tiva-glass absolute -right-2 top-8 rounded-xl px-3 py-2 text-[11px] shadow-xl">
-                                <span className="block font-mono text-[9px] uppercase text-[#A3E635]">
-                                    Garantía Activa
-                                </span>
-                                <strong className="text-white">Windows & macOS</strong>
-                            </div>
-                        </div>
+                        <HeroVisual />
                     </motion.div>
                 </div>
 
@@ -535,6 +643,7 @@ export default function StorefrontView({
                     </motion.div>
                 ) : (
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                        {/* Lista izquierda con miniaturas de cada caja */}
                         <div className="space-y-2.5 lg:col-span-5">
                             {categoryProducts.map((prod) => {
                                 const isSelected = currentProduct?.id === prod.id;
@@ -542,21 +651,24 @@ export default function StorefrontView({
                                     <button
                                         key={prod.id}
                                         onClick={() => handleSelectProduct(prod)}
-                                        className={`group flex w-full items-center justify-between rounded-2xl border p-4 text-left transition ${isSelected
+                                        className={`group flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${isSelected
                                             ? 'border-[#A3E635] bg-[#0A1513] shadow-lg shadow-[#A3E635]/10'
                                             : 'border-white/10 bg-[#0A1513]/45 hover:border-white/25 hover:bg-[#0A1513]/80'
                                             }`}
                                     >
-                                        <div className="min-w-0 pr-3">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-mono text-[10px] font-bold text-[#A3E635]">
-                                                    {prod.code}
-                                                </span>
-                                                <span className="truncate font-mono text-[10px] uppercase text-slate-400">
-                                                    {prod.osLabel}
-                                                </span>
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <ProductThumbnail src={prod.image} alt={prod.shortName} />
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-mono text-[10px] font-bold text-[#A3E635]">
+                                                        {prod.code}
+                                                    </span>
+                                                    <span className="truncate font-mono text-[10px] uppercase text-slate-400">
+                                                        {prod.osLabel}
+                                                    </span>
+                                                </div>
+                                                <p className="mt-0.5 truncate text-sm font-bold text-white">{prod.name}</p>
                                             </div>
-                                            <p className="mt-1 truncate text-sm font-bold text-white">{prod.name}</p>
                                         </div>
                                         <div className="shrink-0 text-right">
                                             <span className="font-mono text-base font-extrabold text-white">
@@ -574,6 +686,7 @@ export default function StorefrontView({
                             })}
                         </div>
 
+                        {/* Tarjeta derecha con vitrina visual 3D */}
                         <div className="lg:col-span-7">
                             <AnimatePresence mode="wait">
                                 {currentProduct && (
@@ -586,7 +699,7 @@ export default function StorefrontView({
                                         className="flex h-full flex-col justify-between rounded-3xl border border-[#A3E635]/25 bg-[#0A1513] p-6 sm:p-8"
                                     >
                                         <div>
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-slate-400">
                                                         {currentProduct.code} · {currentProduct.osLabel}
@@ -603,7 +716,10 @@ export default function StorefrontView({
                                                 </span>
                                             </div>
 
-                                            <h3 className="mt-4 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                                            {/* Vitrina de la caja 3D */}
+                                            <ProductVisualShowcase key={currentProduct.id} product={currentProduct} />
+
+                                            <h3 className="mt-5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                                                 {currentProduct.name}
                                             </h3>
                                             <p className="mt-1 text-xs font-semibold text-[#A3E635]">
@@ -637,7 +753,7 @@ export default function StorefrontView({
                                                 </div>
                                             )}
 
-                                            <ul className="mt-6 space-y-2.5 text-xs text-slate-200 sm:text-sm">
+                                            <ul className="mt-5 space-y-2 text-xs text-slate-200 sm:text-sm">
                                                 {currentProduct.highlights.map((h) => (
                                                     <li key={h} className="flex items-start gap-2.5">
                                                         <span className="font-mono font-bold text-[#A3E635]">—</span>
