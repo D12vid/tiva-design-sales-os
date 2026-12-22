@@ -374,3 +374,33 @@ export const STORE_FAQS = [
         a: 'Microsoft Office Pro ($15) incluye instalación remota completa por AnyDesk hecha por nuestro equipo. El resto de los paquetes incluye descarga directa en Google Drive con manual paso a paso y garantía.'
     }
 ];
+export const STORE_TRUST_METRICS = [
+    { value: '+200', label: 'Clientes activos' },
+    { value: '5 min', label: 'Entrega promedio Drive' },
+    { value: '100%', label: 'Garantía de activación' },
+    { value: '10 p.m.', label: 'Atención todos los días' }
+];
+
+export const STORE_TESTIMONIALS = [
+    {
+        id: 'rev-1',
+        name: 'Andrés M.',
+        service: 'Paquete Adobe 2027 · Mac',
+        quote:
+            'Excelente atención. Pagué por Pago Móvil y a los 5 minutos ya tenía el Drive con Photoshop e Illustrator instalados sin problemas.'
+    },
+    {
+        id: 'rev-2',
+        name: 'Valeria R.',
+        service: 'Microsoft Office Pro · Remoto',
+        quote:
+            'Súper confiables. Se conectaron por AnyDesk, me limpiaron el Office viejo y en 15 minutos ya tenía todo activado y funcionando.'
+    },
+    {
+        id: 'rev-3',
+        name: 'Luis G.',
+        service: 'Pack 4 Flyers + Meta Ads',
+        quote:
+            'Me encantó el diseño limpio que hicieron para mi negocio y la campaña empezó a traer mensajes desde el primer día. 100% recomendados.'
+    }
+];

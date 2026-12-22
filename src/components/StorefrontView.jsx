@@ -17,6 +17,7 @@ import {
     Plus
 } from 'lucide-react';
 import { TivaLogo } from './Navbar';
+import TestimonialsSection from './TestimonialsSection';
 import {
     TIVA_BRAND,
     STORE_CATEGORIES,
@@ -44,7 +45,9 @@ function ProductThumbnail({ src, alt, size = 'md' }) {
     }
 
     return (
-        <div className={`${boxClass} shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black p-0.5`}>
+        <div
+            className={`${boxClass} shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black p-0.5`}
+        >
             <img
                 src={src}
                 alt={alt}
@@ -96,6 +99,23 @@ function ProductVisualShowcase({ product }) {
     );
 }
 
+function MetaAdsBanner() {
+    const [failed, setFailed] = useState(false);
+    if (failed) return null;
+
+    return (
+        <div className="relative mt-4 flex h-44 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black p-3 sm:h-52">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(163,230,53,0.12),transparent_68%)]" />
+            <img
+                src="/images/meta-ads.jpg"
+                alt="Planes de Publicidad Meta Ads — Tiva Design"
+                onError={() => setFailed(true)}
+                className="relative z-10 h-full w-auto max-w-full object-contain transition duration-500 hover:scale-105"
+            />
+        </div>
+    );
+}
+
 function HeroVisual() {
     const [heroImgFailed, setHeroImgFailed] = useState(false);
 
@@ -139,7 +159,7 @@ function HeroVisual() {
                     </span>
                 </div>
 
-                {/* En móvil: 4 mini-cajas en una sola fila compacta. En PC: vitrina 2x2 */}
+                {/* Móvil: 4 mini-cajas en fila. PC: vitrina 2x2 */}
                 <div className="grid grid-cols-4 gap-2 sm:grid-cols-2 sm:gap-3">
                     {[
                         { src: '/images/adobe-2027.jpg', label: 'Adobe', full: 'Adobe 2027' },
@@ -203,6 +223,7 @@ export default function StorefrontView({
     const [openFaqIdx, setOpenFaqIdx] = useState(0);
     const [addedToast, setAddedToast] = useState('');
     const [refreshingBcv, setRefreshingBcv] = useState(false);
+
     // Deep Links para anuncios de Meta Ads (ej: /?p=adobe, /?p=office, /?p=ads-7)
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
@@ -338,7 +359,7 @@ export default function StorefrontView({
 
     return (
         <div className="relative min-h-screen bg-[#050807] text-[#F4F7F5]">
-            {/* Toast flotante (elevado en móvil si la barra inferior está visible) */}
+            {/* Toast flotante */}
             <AnimatePresence>
                 {addedToast && (
                     <motion.div
@@ -377,12 +398,13 @@ export default function StorefrontView({
                             { href: '#inicio', label: 'Inicio' },
                             { href: '#soluciones', label: 'Soluciones' },
                             { href: '#proceso', label: 'Proceso' },
+                            { href: '#resenas', label: 'Clientes' },
                             { href: '#faq', label: 'FAQ' }
                         ].map((link) => (
                             <a
                                 key={link.href}
                                 href={link.href}
-                                className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white"
+                                className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-white/5 hover:text-white"
                             >
                                 {link.label}
                             </a>
@@ -437,7 +459,7 @@ export default function StorefrontView({
                 </nav>
             </div>
 
-            {/* SECCIÓN 01 · HERO CINEMATOGRÁFICO (Compacto en móvil) */}
+            {/* SECCIÓN 01 · HERO CINEMATOGRÁFICO */}
             <section
                 id="inicio"
                 className="relative flex flex-col justify-between overflow-hidden px-4 pb-8 pt-24 sm:px-6 lg:min-h-[90vh] lg:pb-10 lg:pt-32"
@@ -536,7 +558,9 @@ export default function StorefrontView({
                                 <p className="text-[10px] text-slate-400 sm:text-[11px]">Sin mensualidades</p>
                             </div>
                             <div>
-                                <p className="font-mono text-sm font-extrabold text-[#A3E635] sm:text-lg">BCV Live</p>
+                                <p className="font-mono text-sm font-extrabold text-[#A3E635] sm:text-lg">
+                                    BCV Live
+                                </p>
                                 <p className="text-[10px] text-slate-400 sm:text-[11px]">
                                     {bcvSource === 'api' ? 'Vía API oficial' : 'Cálculo vivo'}
                                 </p>
@@ -558,7 +582,7 @@ export default function StorefrontView({
                     </motion.div>
                 </div>
 
-                {/* Barra inferior de categorías solo en PC (en móvil evita duplicación y scroll extra) */}
+                {/* Barra inferior de categorías solo en PC */}
                 <div className="relative z-10 mx-auto mt-10 hidden w-full max-w-6xl items-center justify-between gap-4 border-t border-white/10 pt-5 lg:flex">
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                         {STORE_CATEGORIES.map((cat) => (
@@ -596,7 +620,7 @@ export default function StorefrontView({
                         </h2>
                     </div>
 
-                    {/* En móvil: grilla limpia 2x2. En PC: fila horizontal */}
+                    {/* Móvil: grilla 2x2. PC: fila horizontal */}
                     <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-[#0A1513] p-1.5 sm:flex sm:flex-wrap">
                         {STORE_CATEGORIES.map((cat) => {
                             const active = activeCategory === cat.id;
@@ -656,7 +680,7 @@ export default function StorefrontView({
                             })}
                         </div>
 
-                        {/* Lista vertical completa en PC */}
+                        {/* Lista vertical en PC */}
                         <div className="hidden space-y-2.5 lg:col-span-5 lg:block">
                             {META_ADS_PLANS.map((plan) => {
                                 const isSelected = selectedAdsPlan.id === plan.id;
@@ -705,7 +729,9 @@ export default function StorefrontView({
                                     </span>
                                 </div>
 
-                                <h3 className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
+                                <MetaAdsBanner />
+
+                                <h3 className="mt-4 text-2xl font-extrabold text-white sm:text-3xl">
                                     Campaña Optimizada — {selectedAdsPlan.days} Días
                                 </h3>
                                 <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
@@ -771,7 +797,7 @@ export default function StorefrontView({
                     </motion.div>
                 ) : (
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
-                        {/* MÓVIL: Barra horizontal deslizable compacta (el detalle queda visible al instante abajo) */}
+                        {/* MÓVIL: Barra horizontal deslizable compacta */}
                         <div className="lg:hidden">
                             <div className="mb-2 flex items-center justify-between">
                                 <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
@@ -856,7 +882,7 @@ export default function StorefrontView({
                             })}
                         </div>
 
-                        {/* Tarjeta de detalle (visible al instante en móvil y a la derecha en PC) */}
+                        {/* Tarjeta de detalle */}
                         <div className="lg:col-span-7">
                             <AnimatePresence mode="wait">
                                 {currentProduct && (
@@ -1013,11 +1039,14 @@ export default function StorefrontView({
                 </div>
             </section>
 
-            {/* SECCIÓN 04 · PREGUNTAS FRECUENTES */}
+            {/* SECCIÓN 04 · CLIENTES VERIFICADOS */}
+            <TestimonialsSection />
+
+            {/* SECCIÓN 05 · PREGUNTAS FRECUENTES */}
             <section id="faq" className="mx-auto max-w-4xl scroll-mt-24 px-4 py-14 sm:px-6 sm:py-20">
                 <div className="mb-8 text-center">
                     <span className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#A3E635]">
-                        04 · RESOLVEMOS TUS DUDAS
+                        05 · RESOLVEMOS TUS DUDAS
                     </span>
                     <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                         Preguntas Frecuentes
@@ -1109,7 +1138,7 @@ export default function StorefrontView({
                 </div>
             </footer>
 
-            {/* BARRA FIJA INFERIOR EN MÓVIL (Al alcance del pulgar cuando hay ítems en carrito) */}
+            {/* BARRA FIJA INFERIOR EN MÓVIL */}
             <AnimatePresence>
                 {cartCount > 0 && (
                     <motion.div
