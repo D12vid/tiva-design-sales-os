@@ -528,6 +528,7 @@ export default function App() {
                                 setFunnel={setFunnel}
                                 paidWeeks={paidWeeks}
                                 onToggleWeekPaid={handleToggleWeekPaid}
+                                onUpdateSale={handleUpdateSale}
                                 onDeleteSale={handleDeleteSale}
                                 onAddExpense={handleAddExpense}
                                 onUpdateExpense={handleUpdateExpense}
