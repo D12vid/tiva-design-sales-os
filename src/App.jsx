@@ -13,7 +13,7 @@ import {
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { fetchOfficialBcvRate } from './lib/bcvApi';
 import {
-    getTodayLocalIso,
+    getDefault2027SaleDate,
     get2027WeekIdFromDate,
     calculateOrderCommissionUsd,
     getInitialDeliveryStatus
@@ -47,19 +47,30 @@ export default function App() {
         }
     });
 
-    // Estados de negocio y base de datos
-    const [auditCleanMode, setAuditCleanMode] = useState(false);
+    // Estados de negocio 2027 (claves limpias v2027)
     const [sales, setSales] = useState(() => {
-        const saved = localStorage.getItem('tiva_sales_2027');
-        return saved ? JSON.parse(saved) : INITIAL_SALES;
+        try {
+            const saved = localStorage.getItem('tiva_sales_2027');
+            return saved ? JSON.parse(saved) : INITIAL_SALES;
+        } catch {
+            return INITIAL_SALES;
+        }
     });
     const [expenses, setExpenses] = useState(() => {
-        const saved = localStorage.getItem('tiva_expenses_v2');
-        return saved ? JSON.parse(saved) : INITIAL_EXPENSES;
+        try {
+            const saved = localStorage.getItem('tiva_expenses_v2');
+            return saved ? JSON.parse(saved) : INITIAL_EXPENSES;
+        } catch {
+            return INITIAL_EXPENSES;
+        }
     });
     const [paidWeeks, setPaidWeeks] = useState(() => {
-        const saved = localStorage.getItem('tiva_paid_weeks_2027');
-        return saved ? JSON.parse(saved) : INITIAL_PAID_WEEKS;
+        try {
+            const saved = localStorage.getItem('tiva_paid_weeks_2027');
+            return saved ? JSON.parse(saved) : INITIAL_PAID_WEEKS;
+        } catch {
+            return INITIAL_PAID_WEEKS;
+        }
     });
     const [pendingOrders, setPendingOrders] = useState(() => {
         try {
@@ -70,12 +81,23 @@ export default function App() {
         }
     });
     const [funnel, setFunnel] = useState(() => {
-        const saved = localStorage.getItem('tiva_funnel_v2');
-        return saved ? JSON.parse(saved) : { visitors: 2450, leads: 480, exchange_rate: 1000 };
+        try {
+            const saved = localStorage.getItem('tiva_funnel_v2');
+            return saved ? JSON.parse(saved) : { visitors: 0, leads: 0, exchange_rate: 1000 };
+        } catch {
+            return { visitors: 0, leads: 0, exchange_rate: 1000 };
+        }
     });
     const [bcvSource, setBcvSource] = useState('fallback');
 
     const isExecutiveUnlocked = teamAccessLevel === 'ejecutivo';
+
+    // Purga automática de caché heredada de 2026 en cualquier dispositivo
+    useEffect(() => {
+        localStorage.removeItem('tiva_sales_v2');
+        localStorage.removeItem('tiva_paid_weeks_v2');
+        localStorage.removeItem('tiva_pending_orders_v1');
+    }, []);
 
     useEffect(() => {
         localStorage.setItem('tiva_cart_v1', JSON.stringify(cart));
@@ -96,6 +118,7 @@ export default function App() {
     useEffect(() => {
         localStorage.setItem('tiva_pending_orders_2027', JSON.stringify(pendingOrders));
     }, [pendingOrders]);
+
     useEffect(() => {
         localStorage.setItem('tiva_funnel_v2', JSON.stringify(funnel));
     }, [funnel]);
@@ -125,12 +148,11 @@ export default function App() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Carga inicial y suscripción Realtime de Supabase
+    // Carga inicial y suscripción Realtime de Supabase (soporta tablas vacías en 0)
     useEffect(() => {
         if (!isSupabaseConfigured || !supabase) return;
 
         const fetchAllData = async () => {
-
             const { data: salesData } = await supabase
                 .from('sales')
                 .select('*')
@@ -151,6 +173,7 @@ export default function App() {
                 });
                 setPaidWeeks(mapped);
             }
+
             const { data: pendingData } = await supabase
                 .from('pending_orders')
                 .select('*')
@@ -267,7 +290,7 @@ export default function App() {
 
     // Confirmar pedido pendiente -> pasa directo a tabla `sales` en 1 clic con reglas 2027
     const handleConfirmPendingOrder = async (order) => {
-        const saleDate = getTodayLocalIso();
+        const saleDate = getDefault2027SaleDate();
         const weekId = get2027WeekIdFromDate(saleDate);
         const priceUsd = Number(order.total_usd || 0);
         const amountBs = Math.round(Number(order.total_bs || priceUsd * funnel.exchange_rate));
@@ -470,7 +493,6 @@ export default function App() {
         }
     };
 
-    const displayedSales = auditCleanMode ? sales.filter((s) => !s.is_template_row) : sales;
     const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
     const cartTotalUsd = cart.reduce((acc, item) => acc + Number(item.priceUsd || 0) * item.qty, 0);
 
@@ -509,8 +531,6 @@ export default function App() {
                         isExecutiveUnlocked={isExecutiveUnlocked}
                         onBackToStore={() => setViewMode('store')}
                         onLogoutTeam={handleLogoutTeam}
-                        auditCleanMode={auditCleanMode}
-                        setAuditCleanMode={setAuditCleanMode}
                         isLiveDb={isSupabaseConfigured}
                         exchangeRate={funnel.exchange_rate}
                         onUpdateExchangeRate={handleUpdateExchangeRate}
@@ -521,7 +541,7 @@ export default function App() {
                     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
                         {activeRole === 'ejecutivo' && isExecutiveUnlocked ? (
                             <ExecutiveView
-                                sales={displayedSales}
+                                sales={sales}
                                 expenses={expenses}
                                 funnel={funnel}
                                 setFunnel={setFunnel}
@@ -535,7 +555,7 @@ export default function App() {
                             />
                         ) : (
                             <SellerView
-                                sales={displayedSales}
+                                sales={sales}
                                 paidWeeks={paidWeeks}
                                 pendingOrders={pendingOrders}
                                 exchangeRate={funnel.exchange_rate}

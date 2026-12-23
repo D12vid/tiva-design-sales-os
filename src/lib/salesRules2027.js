@@ -1,6 +1,9 @@
 const MS_PER_DAY = 86400000;
-// Lunes 11 de enero de 2027 = inicio de la Semana 2 (Semana 1 agrupa del 1 al 10 de enero)
+// Semana 1 agrupa del Vie 01 Ene al Dom 10 Ene 2027; Semana 2 inicia Lun 11 Ene 2027
 const WEEK_2_MONDAY_UTC = Date.UTC(2027, 0, 11);
+const YEAR_END_2027_UTC = Date.UTC(2027, 11, 31); // Vie 31 Dic 2027
+export const TOTAL_WEEKS_2027 = 52;
+
 const SHORT_MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 function toIsoDateUTC(ms) {
@@ -25,9 +28,19 @@ export function getTodayLocalIso() {
 }
 
 /**
- * Calendario oficial 2027:
- * - Semana 1: Vie 01 Ene – Dom 10 Ene 2027 (agrupa 1-3 Ene en la primera semana laboral)
- * - Semana 2+: Lunes a Domingo exactos
+ * Si aún estamos en diciembre 2026, prellena el registro en 2027-01-01.
+ * A partir del 1 de enero de 2027 usa la fecha real del día.
+ */
+export function getDefault2027SaleDate() {
+    const today = getTodayLocalIso();
+    return today < '2027-01-01' ? '2027-01-01' : today;
+}
+
+/**
+ * Calendario oficial 2027 completo (01 Ene – 31 Dic 2027):
+ * - Semana 1: Vie 01 Ene – Dom 10 Ene 2027
+ * - Semanas 2 a 51: Lunes a Domingo exactos
+ * - Semana 52: Lun 27 Dic – Vie 31 Dic 2027
  */
 export function get2027WeekIdFromDate(dateStr) {
     if (!dateStr) return getCurrent2027WeekId();
@@ -36,15 +49,15 @@ export function get2027WeekIdFromDate(dateStr) {
     const targetUTC = Date.UTC(y, m - 1, d);
     if (targetUTC < WEEK_2_MONDAY_UTC) return 1;
     const diffDays = Math.floor((targetUTC - WEEK_2_MONDAY_UTC) / MS_PER_DAY);
-    return 2 + Math.floor(diffDays / 7);
+    return Math.min(TOTAL_WEEKS_2027, 2 + Math.floor(diffDays / 7));
 }
 
 export function getCurrent2027WeekId() {
-    return get2027WeekIdFromDate(getTodayLocalIso());
+    return get2027WeekIdFromDate(getDefault2027SaleDate());
 }
 
 export function get2027WeekRange(weekId) {
-    const id = Math.max(1, Number(weekId) || 1);
+    const id = Math.min(TOTAL_WEEKS_2027, Math.max(1, Number(weekId) || 1));
     if (id === 1) {
         return {
             id: 1,
@@ -55,27 +68,19 @@ export function get2027WeekRange(weekId) {
         };
     }
     const startMs = WEEK_2_MONDAY_UTC + (id - 2) * 7 * MS_PER_DAY;
-    const endMs = startMs + 6 * MS_PER_DAY;
-    const endYear = new Date(endMs).getUTCFullYear();
+    const endMs = Math.min(YEAR_END_2027_UTC, startMs + 6 * MS_PER_DAY);
     return {
         id,
         start: toIsoDateUTC(startMs),
         end: toIsoDateUTC(endMs),
         shortRange: `${toHumanDateUTC(startMs)} – ${toHumanDateUTC(endMs)}`,
-        rangeText: `${toHumanDateUTC(startMs)} – ${toHumanDateUTC(endMs)} ${endYear}`
+        rangeText: `${toHumanDateUTC(startMs)} – ${toHumanDateUTC(endMs)} 2027`
     };
 }
 
-export function get2027WeeksList(sales = []) {
-    const currentId = getCurrent2027WeekId();
-    const maxSalesWeek = sales.reduce((max, s) => {
-        const wid = Number(s.week_id || 1);
-        return wid > max ? wid : max;
-    }, 1);
-    // Muestra al menos 4 semanas iniciales para navegar cómodo desde el arranque
-    const totalWeeks = Math.max(4, currentId, maxSalesWeek);
+export function get2027WeeksList() {
     const weeks = [];
-    for (let i = 1; i <= totalWeeks; i += 1) {
+    for (let i = 1; i <= TOTAL_WEEKS_2027; i += 1) {
         weeks.push(get2027WeekRange(i));
     }
     return weeks;
@@ -84,7 +89,7 @@ export function get2027WeeksList(sales = []) {
 /**
  * Regla de comisiones 2027:
  * - Software y Combos de Software -> 15% para el vendedor
- * - Diseño Gráfico (Flyers, Packs, Identidad, Reels) y Meta Ads -> 0% (venta directa de dirección)
+ * - Diseño Gráfico y Meta Ads -> 0% (venta directa de dirección)
  */
 const AGENCY_REGEX =
     /flyer|pack\s*4|pack\s*emprendedor|pack\s*marca|identidad|reel|logo|meta\s*ads|publicidad|pauta|campa[ñn]a/i;
@@ -109,10 +114,6 @@ export function calculateCommissionUsd(productName, priceUsd) {
     return Number((price * 0.15).toFixed(2));
 }
 
-/**
- * Calcula comisión exacta para pedidos provenientes del carrito web (soporta carritos mixtos:
- * si un cliente compra Adobe + Flyer, comisiona 15% solo por Adobe y 0% por el Flyer).
- */
 export function calculateOrderCommissionUsd(order) {
     if (Array.isArray(order?.items) && order.items.length > 0) {
         const softwareSubtotal = order.items.reduce((acc, item) => {
@@ -129,13 +130,6 @@ export function calculateOrderCommissionUsd(order) {
     return calculateCommissionUsd(order?.summary_product, order?.total_usd);
 }
 
-/**
- * Cola de entregas técnicas para Dirección:
- * Marca como 'pending' las ventas que requieren intervención de David:
- * - Office Pro / Combo Oficina (instalación remota vía AnyDesk)
- * - Diseño Gráfico / Flyers / Identidad / Reels
- * - Planes Meta Ads
- */
 export function needsTechnicalDelivery(productName = '') {
     const text = String(productName || '');
     if (/office|oficina/i.test(text)) return true;

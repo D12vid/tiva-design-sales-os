@@ -7,7 +7,6 @@ import {
     Calculator,
     Check,
     XCircle,
-    Copy,
     Mail,
     Laptop,
     Search,
@@ -25,7 +24,7 @@ import {
 } from 'lucide-react';
 import { PAYMENT_METHODS, SALES_CHANNELS } from '../data/seedData';
 import {
-    getTodayLocalIso,
+    getDefault2027SaleDate,
     get2027WeekIdFromDate,
     getCurrent2027WeekId,
     get2027WeeksList,
@@ -71,7 +70,7 @@ export default function SellerView({
     canDelete = false
 }) {
     const currentWeekId = getCurrent2027WeekId();
-    const weeksList = get2027WeeksList(sales);
+    const weeksList = get2027WeeksList();
 
     const [activeTab, setActiveTab] = useState(pendingOrders.length > 0 ? 'entrantes' : 'rapida');
     const [selectedWeekId, setSelectedWeekId] = useState(currentWeekId);
@@ -82,7 +81,7 @@ export default function SellerView({
 
     // Estado del formulario rápido
     const [formData, setFormData] = useState({
-        sale_date: getTodayLocalIso(),
+        sale_date: getDefault2027SaleDate(),
         client_name: '',
         client_email: '',
         product: 'Adobe',
@@ -235,7 +234,7 @@ export default function SellerView({
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#A3E635]">
-                                SEMANA {selectedWeekId} · {activeWeekObj?.shortRange}
+                                SEMANA {selectedWeekId} · {activeWeekObj?.rangeText}
                             </span>
                             {isWeekPaid ? (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
@@ -286,7 +285,7 @@ export default function SellerView({
                 </div>
             </div>
 
-            {/* BARRA DE ACCIÓN POST-CONFIRMACIÓN (Copiar Gmail + Mensaje de entrega en 1 clic) */}
+            {/* BARRA DE ACCIÓN POST-CONFIRMACIÓN */}
             <AnimatePresence>
                 {justConfirmed && (
                     <motion.div
@@ -474,7 +473,7 @@ export default function SellerView({
 
             {/* CONTENIDO DE LAS 3 PESTAÑAS */}
             <AnimatePresence mode="wait">
-                {/* PESTAÑA 1: PEDIDOS ENTRANTES DE LA TIENDA WEB */}
+                {/* PESTAÑA 1: PEDIDOS ENTRANTES */}
                 {activeTab === 'entrantes' && (
                     <motion.div
                         key="tab-entrantes"
@@ -621,7 +620,6 @@ export default function SellerView({
                         className="rounded-3xl border border-white/10 bg-[#0A1513] p-5 shadow-xl sm:p-6"
                     >
                         <form onSubmit={handleSubmitQuickSale} className="space-y-6">
-                            {/* Paso 1: Elegir producto tocando chip */}
                             <div>
                                 <div className="mb-2.5 flex items-center justify-between">
                                     <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#A3E635]">
@@ -690,7 +688,6 @@ export default function SellerView({
                                 </div>
                             </div>
 
-                            {/* Paso 2: Datos mínimos del cliente y método de pago */}
                             <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-5 md:grid-cols-12">
                                 <div className="md:col-span-5">
                                     <label className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[#A3E635]">
@@ -743,7 +740,6 @@ export default function SellerView({
                                 </div>
                             </div>
 
-                            {/* Opciones avanzadas plegables (fecha, monto personalizado, canal) */}
                             <div>
                                 <button
                                     type="button"
@@ -832,7 +828,6 @@ export default function SellerView({
                                 </div>
                             )}
 
-                            {/* Resumen y Botón Guardar */}
                             <div className="flex flex-col justify-between gap-4 border-t border-white/10 pt-5 sm:flex-row sm:items-center">
                                 <div className="flex flex-wrap items-center gap-3 text-xs">
                                     <div>
@@ -880,7 +875,7 @@ export default function SellerView({
                     </motion.div>
                 )}
 
-                {/* PESTAÑA 3: MI SEMANA (Selector 2027 + Historial en tarjetas móvil / tabla PC) */}
+                {/* PESTAÑA 3: MI SEMANA (52 semanas 2027) */}
                 {activeTab === 'semana' && (
                     <motion.div
                         key="tab-semana"
@@ -890,7 +885,6 @@ export default function SellerView({
                         transition={{ duration: 0.22, ease: SMOOTH_EASE }}
                         className="space-y-4"
                     >
-                        {/* Selector horizontal deslizable de semanas 2027 */}
                         <div className="flex gap-2.5 overflow-x-auto pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                             {weeksList.map((w) => {
                                 const paid = Boolean(paidWeeks?.[w.id]);
@@ -925,7 +919,6 @@ export default function SellerView({
                             })}
                         </div>
 
-                        {/* Buscador + Listado */}
                         <div className="rounded-3xl border border-white/10 bg-[#0A1513] p-5 shadow-xl">
                             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -958,7 +951,6 @@ export default function SellerView({
                                 </div>
                             ) : (
                                 <>
-                                    {/* MÓVIL: Tarjetas limpias */}
                                     <div className="space-y-2.5 md:hidden">
                                         {filteredSales.map((s) => (
                                             <div
@@ -1010,7 +1002,6 @@ export default function SellerView({
                                         ))}
                                     </div>
 
-                                    {/* PC: Tabla limpia */}
                                     <div className="hidden overflow-x-auto md:block">
                                         <table className="w-full text-left text-xs">
                                             <thead>

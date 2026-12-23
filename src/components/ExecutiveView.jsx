@@ -22,7 +22,6 @@ import {
     RotateCcw,
     Mail,
     Sparkles,
-    Receipt,
     Layers
 } from 'lucide-react';
 import {
@@ -47,8 +46,12 @@ function normalizeMonthlyExpense(expense) {
 }
 
 function getTechCategoryLabel(productName = '') {
-    if (/office|oficina/i.test(productName)) return { label: 'Office · AnyDesk', tone: 'text-sky-300 bg-sky-500/15 border-sky-500/30' };
-    if (/meta\s*ads|pauta|publicidad/i.test(productName)) return { label: 'Campaña Meta Ads', tone: 'text-purple-300 bg-purple-500/15 border-purple-500/30' };
+    if (/office|oficina/i.test(productName)) {
+        return { label: 'Office · AnyDesk', tone: 'text-sky-300 bg-sky-500/15 border-sky-500/30' };
+    }
+    if (/meta\s*ads|pauta|publicidad/i.test(productName)) {
+        return { label: 'Campaña Meta Ads', tone: 'text-purple-300 bg-purple-500/15 border-purple-500/30' };
+    }
     return { label: 'Diseño Gráfico', tone: 'text-amber-300 bg-amber-500/15 border-amber-500/30' };
 }
 
@@ -100,7 +103,7 @@ export default function ExecutiveView({
     onDeleteExpense = () => { }
 }) {
     const exchangeRate = Number(funnel?.exchange_rate || 1000);
-    const weeksList = get2027WeeksList(sales);
+    const weeksList = get2027WeeksList();
     const currentWeekId = getCurrent2027WeekId();
 
     const [activeTab, setActiveTab] = useState('resumen');
@@ -127,14 +130,17 @@ export default function ExecutiveView({
         setTimeout(() => setCopiedKey(''), 1800);
     };
 
-    // Ventas filtradas para el Módulo 1 (Resumen)
+    // Ventas filtradas para el Módulo 1 (Mes actual apunta a 2027-01 mientras no inicie 2027)
     const summarySales = useMemo(() => {
         if (periodFilter === 'week') {
             return sales.filter((s) => Number(s.week_id) === Number(selectedWeekId));
         }
         if (periodFilter === 'month') {
             const now = new Date();
-            const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const prefix =
+                now.getFullYear() < 2027
+                    ? '2027-01'
+                    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
             return sales.filter((s) => String(s.sale_date || '').startsWith(prefix));
         }
         return sales;
@@ -431,9 +437,7 @@ export default function ExecutiveView({
 
             {/* CONTENIDO DE LOS 4 MÓDULOS */}
             <AnimatePresence mode="wait">
-                {/* ============================================================
-            MÓDULO 1: RESUMEN + META 70/30 + TESORERÍA
-           ============================================================ */}
+                {/* MÓDULO 1: RESUMEN + META 70/30 + TESORERÍA */}
                 {activeTab === 'resumen' && (
                     <motion.div
                         key="exec-resumen"
@@ -443,7 +447,6 @@ export default function ExecutiveView({
                         transition={{ duration: 0.22, ease: SMOOTH_EASE }}
                         className="space-y-5"
                     >
-                        {/* Filtro de período + Exportar CSV */}
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 {[
@@ -455,8 +458,8 @@ export default function ExecutiveView({
                                         key={opt.id}
                                         onClick={() => setPeriodFilter(opt.id)}
                                         className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${periodFilter === opt.id
-                                                ? 'border-[#A3E635] bg-[#A3E635]/15 text-[#A3E635]'
-                                                : 'border-white/10 bg-[#0A1513] text-slate-400 hover:text-white'
+                                            ? 'border-[#A3E635] bg-[#A3E635]/15 text-[#A3E635]'
+                                            : 'border-white/10 bg-[#0A1513] text-slate-400 hover:text-white'
                                             }`}
                                     >
                                         {opt.label}
@@ -487,7 +490,6 @@ export default function ExecutiveView({
                             </button>
                         </div>
 
-                        {/* 4 KPIs Principales */}
                         <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
                             <div className="rounded-2xl border border-white/10 bg-[#0A1513] p-4 sm:p-5">
                                 <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
@@ -541,9 +543,7 @@ export default function ExecutiveView({
                             </div>
                         </div>
 
-                        {/* Medidor Estratégico 70/30 + Tesorería por Método de Pago */}
                         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                            {/* Medidor 70/30 */}
                             <div className="rounded-3xl border border-white/10 bg-[#0A1513] p-5 lg:col-span-6">
                                 <div className="flex items-center justify-between gap-2">
                                     <div>
@@ -600,7 +600,6 @@ export default function ExecutiveView({
                                 </div>
                             </div>
 
-                            {/* Tesorería por Cuenta */}
                             <div className="rounded-3xl border border-white/10 bg-[#0A1513] p-5 lg:col-span-6">
                                 <div className="mb-4 flex items-center justify-between">
                                     <div>
@@ -661,7 +660,6 @@ export default function ExecutiveView({
                             </div>
                         </div>
 
-                        {/* Top Productos del Período */}
                         <div className="rounded-3xl border border-white/10 bg-[#0A1513] p-5">
                             <div className="mb-4 flex items-center justify-between">
                                 <div>
@@ -711,9 +709,7 @@ export default function ExecutiveView({
                     </motion.div>
                 )}
 
-                {/* ============================================================
-            MÓDULO 2: COLA DE ENTREGAS TÉCNICAS (OFFICE / DISEÑO / ADS)
-           ============================================================ */}
+                {/* MÓDULO 2: COLA DE ENTREGAS TÉCNICAS */}
                 {activeTab === 'cola' && (
                     <motion.div
                         key="exec-cola"
@@ -738,8 +734,8 @@ export default function ExecutiveView({
                                 <button
                                     onClick={() => setTechFilter('pending')}
                                     className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${techFilter === 'pending'
-                                            ? 'bg-[#A3E635] text-[#050807]'
-                                            : 'text-slate-400 hover:text-white'
+                                        ? 'bg-[#A3E635] text-[#050807]'
+                                        : 'text-slate-400 hover:text-white'
                                         }`}
                                 >
                                     Pendientes ({techQueue.pending.length})
@@ -747,8 +743,8 @@ export default function ExecutiveView({
                                 <button
                                     onClick={() => setTechFilter('done')}
                                     className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${techFilter === 'done'
-                                            ? 'bg-[#A3E635] text-[#050807]'
-                                            : 'text-slate-400 hover:text-white'
+                                        ? 'bg-[#A3E635] text-[#050807]'
+                                        : 'text-slate-400 hover:text-white'
                                         }`}
                                 >
                                     Entregadas ({techQueue.done.length})
@@ -778,8 +774,8 @@ export default function ExecutiveView({
                                         <div
                                             key={sale.id}
                                             className={`flex flex-col justify-between rounded-2xl border p-5 transition ${isDone
-                                                    ? 'border-white/10 bg-[#0A1513]/60'
-                                                    : 'border-[#A3E635]/30 bg-[#0A1513] shadow-lg'
+                                                ? 'border-white/10 bg-[#0A1513]/60'
+                                                : 'border-[#A3E635]/30 bg-[#0A1513] shadow-lg'
                                                 }`}
                                         >
                                             <div>
@@ -828,8 +824,8 @@ export default function ExecutiveView({
                                                 <button
                                                     onClick={() => handleToggleDelivery(sale)}
                                                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${isDone
-                                                            ? 'border border-white/15 bg-white/5 text-slate-300 hover:text-white'
-                                                            : 'bg-[#A3E635] text-[#050807] hover:brightness-105'
+                                                        ? 'border border-white/15 bg-white/5 text-slate-300 hover:text-white'
+                                                        : 'bg-[#A3E635] text-[#050807] hover:brightness-105'
                                                         }`}
                                                 >
                                                     {isDone ? (
@@ -868,9 +864,7 @@ export default function ExecutiveView({
                     </motion.div>
                 )}
 
-                {/* ============================================================
-            MÓDULO 3: NÓMINA SEMANAL Y LIQUIDACIÓN EN 1 CLIC
-           ============================================================ */}
+                {/* MÓDULO 3: NÓMINA SEMANAL 2027 (52 SEMANAS) */}
                 {activeTab === 'nomina' && (
                     <motion.div
                         key="exec-nomina"
@@ -880,7 +874,6 @@ export default function ExecutiveView({
                         transition={{ duration: 0.22, ease: SMOOTH_EASE }}
                         className="space-y-5"
                     >
-                        {/* Selector horizontal de semanas 2027 */}
                         <div className="flex gap-2.5 overflow-x-auto pb-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                             {weeksList.map((w) => {
                                 const wSales = sales.filter((s) => Number(s.week_id) === w.id);
@@ -892,8 +885,8 @@ export default function ExecutiveView({
                                         key={w.id}
                                         onClick={() => setSelectedWeekId(w.id)}
                                         className={`min-w-[160px] shrink-0 rounded-2xl border p-3.5 text-left transition ${selected
-                                                ? 'border-[#A3E635] bg-[#0A1513] shadow-lg shadow-[#A3E635]/10'
-                                                : 'border-white/10 bg-[#0A1513]/50 hover:border-white/25'
+                                            ? 'border-[#A3E635] bg-[#0A1513] shadow-lg shadow-[#A3E635]/10'
+                                            : 'border-white/10 bg-[#0A1513]/50 hover:border-white/25'
                                             }`}
                                     >
                                         <div className="flex items-center justify-between">
@@ -905,8 +898,8 @@ export default function ExecutiveView({
                                         <p className="mt-1 font-mono text-[10px] text-slate-400">{w.shortRange}</p>
                                         <span
                                             className={`mt-2 inline-block rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${paid
-                                                    ? 'bg-emerald-500/20 text-emerald-300'
-                                                    : 'bg-[#A3E635]/15 text-[#A3E635]'
+                                                ? 'bg-emerald-500/20 text-emerald-300'
+                                                : 'bg-[#A3E635]/15 text-[#A3E635]'
                                                 }`}
                                         >
                                             {paid ? 'PAGADA' : 'POR PAGAR'}
@@ -916,7 +909,6 @@ export default function ExecutiveView({
                             })}
                         </div>
 
-                        {/* Tarjeta de Liquidación */}
                         <div className="rounded-3xl border border-[#A3E635]/25 bg-[#0A1513] p-5 sm:p-6">
                             <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
                                 <div>
@@ -994,8 +986,8 @@ export default function ExecutiveView({
                                     <button
                                         onClick={() => onToggleWeekPaid(selectedWeekId)}
                                         className={`rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${isSelectedWeekPaid
-                                                ? 'border border-white/15 bg-white/5 text-slate-300 hover:text-white'
-                                                : 'bg-[#A3E635] text-[#050807] hover:brightness-105'
+                                            ? 'border border-white/15 bg-white/5 text-slate-300 hover:text-white'
+                                            : 'bg-[#A3E635] text-[#050807] hover:brightness-105'
                                             }`}
                                     >
                                         {isSelectedWeekPaid ? 'Marcar Por Pagar' : 'Marcar Pagada'}
@@ -1004,7 +996,6 @@ export default function ExecutiveView({
                             </div>
                         </div>
 
-                        {/* Auditoría de ventas de la semana seleccionada */}
                         <div className="rounded-3xl border border-white/10 bg-[#0A1513] p-5">
                             <h3 className="mb-4 text-sm font-bold text-white">
                                 Detalle de Ventas — Semana {selectedWeekId} ({weekSales.length})
@@ -1072,9 +1063,7 @@ export default function ExecutiveView({
                     </motion.div>
                 )}
 
-                {/* ============================================================
-            MÓDULO 4: MINI-CRM (CARTERA 2027) & GASTOS FIJOS
-           ============================================================ */}
+                {/* MÓDULO 4: MINI-CRM & GASTOS FIJOS */}
                 {activeTab === 'crm' && (
                     <motion.div
                         key="exec-crm"
@@ -1084,7 +1073,6 @@ export default function ExecutiveView({
                         transition={{ duration: 0.22, ease: SMOOTH_EASE }}
                         className="grid grid-cols-1 gap-5 lg:grid-cols-12"
                     >
-                        {/* Izquierda: Mini-CRM Cartera de Clientes */}
                         <div className="rounded-3xl border border-white/10 bg-[#0A1513] p-5 lg:col-span-7">
                             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                                 <div>
@@ -1177,7 +1165,6 @@ export default function ExecutiveView({
                             )}
                         </div>
 
-                        {/* Derecha: Gestor de Gastos Fijos */}
                         <div className="rounded-3xl border border-white/10 bg-[#0A1513] p-5 lg:col-span-5">
                             <div className="mb-4 flex items-center justify-between">
                                 <div>
@@ -1194,7 +1181,6 @@ export default function ExecutiveView({
                                 </div>
                             </div>
 
-                            {/* Formulario agregar gasto */}
                             <form
                                 onSubmit={handleCreateExpense}
                                 className="mb-4 space-y-2.5 rounded-2xl border border-white/10 bg-[#050807] p-3.5"
@@ -1237,7 +1223,6 @@ export default function ExecutiveView({
                                 </button>
                             </form>
 
-                            {/* Lista de gastos */}
                             <div className="space-y-2">
                                 {expenses.length === 0 ? (
                                     <div className="rounded-2xl border border-dashed border-white/10 bg-[#050807] p-6 text-center text-xs text-slate-400">
