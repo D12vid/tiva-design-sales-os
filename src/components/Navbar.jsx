@@ -18,7 +18,7 @@ export function TivaLogo({ className = 'h-9 w-9 rounded-xl' }) {
         >
             {!imgFailed ? (
                 <img
-                    src="/images/tiva-logo.png"
+                    src="/images/tiva-logo.jpeg"
                     alt="Tiva Design"
                     onError={() => setImgFailed(true)}
                     className="h-full w-full object-cover"
@@ -131,8 +131,8 @@ export default function Navbar({
                         <button
                             onClick={() => onSelectRole('vendedor')}
                             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${activeRole === 'vendedor'
-                                    ? 'bg-[#A3E635] text-[#050807]'
-                                    : 'text-slate-400 hover:text-white'
+                                ? 'bg-[#A3E635] text-[#050807]'
+                                : 'text-slate-400 hover:text-white'
                                 }`}
                         >
                             <UserCheck className="h-3.5 w-3.5" />
@@ -140,8 +140,8 @@ export default function Navbar({
                             {pendingCount > 0 && (
                                 <span
                                     className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] font-extrabold ${activeRole === 'vendedor'
-                                            ? 'bg-[#050807] text-[#A3E635]'
-                                            : 'bg-rose-500 text-white'
+                                        ? 'bg-[#050807] text-[#A3E635]'
+                                        : 'bg-rose-500 text-white'
                                         }`}
                                 >
                                     {pendingCount}
@@ -151,8 +151,8 @@ export default function Navbar({
                         <button
                             onClick={() => onSelectRole('ejecutivo')}
                             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${activeRole === 'ejecutivo' && isExecutiveUnlocked
-                                    ? 'bg-[#A3E635] text-[#050807]'
-                                    : 'text-slate-400 hover:text-white'
+                                ? 'bg-[#A3E635] text-[#050807]'
+                                : 'text-slate-400 hover:text-white'
                                 }`}
                         >
                             <ShieldCheck className="h-3.5 w-3.5" />
@@ -163,8 +163,8 @@ export default function Navbar({
                     {/* Estado DB */}
                     <span
                         className={`hidden items-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-mono text-[10px] font-bold sm:inline-flex ${isLiveDb
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                            : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
                             }`}
                     >
                         <Database className="h-3 w-3" />
