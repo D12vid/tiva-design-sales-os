@@ -50,7 +50,7 @@ export default function App() {
     // Estados de negocio y base de datos
     const [auditCleanMode, setAuditCleanMode] = useState(false);
     const [sales, setSales] = useState(() => {
-        const saved = localStorage.getItem('tiva_sales_v2');
+        const saved = localStorage.getItem('tiva_sales_2027');
         return saved ? JSON.parse(saved) : INITIAL_SALES;
     });
     const [expenses, setExpenses] = useState(() => {
@@ -58,12 +58,12 @@ export default function App() {
         return saved ? JSON.parse(saved) : INITIAL_EXPENSES;
     });
     const [paidWeeks, setPaidWeeks] = useState(() => {
-        const saved = localStorage.getItem('tiva_paid_weeks_v2');
+        const saved = localStorage.getItem('tiva_paid_weeks_2027');
         return saved ? JSON.parse(saved) : INITIAL_PAID_WEEKS;
     });
     const [pendingOrders, setPendingOrders] = useState(() => {
         try {
-            const saved = localStorage.getItem('tiva_pending_orders_v1');
+            const saved = localStorage.getItem('tiva_pending_orders_2027');
             return saved ? JSON.parse(saved) : [];
         } catch {
             return [];
@@ -82,7 +82,7 @@ export default function App() {
     }, [cart]);
 
     useEffect(() => {
-        localStorage.setItem('tiva_sales_v2', JSON.stringify(sales));
+        localStorage.setItem('tiva_sales_2027', JSON.stringify(sales));
     }, [sales]);
 
     useEffect(() => {
@@ -90,13 +90,12 @@ export default function App() {
     }, [expenses]);
 
     useEffect(() => {
-        localStorage.setItem('tiva_paid_weeks_v2', JSON.stringify(paidWeeks));
+        localStorage.setItem('tiva_paid_weeks_2027', JSON.stringify(paidWeeks));
     }, [paidWeeks]);
 
     useEffect(() => {
-        localStorage.setItem('tiva_pending_orders_v1', JSON.stringify(pendingOrders));
+        localStorage.setItem('tiva_pending_orders_2027', JSON.stringify(pendingOrders));
     }, [pendingOrders]);
-
     useEffect(() => {
         localStorage.setItem('tiva_funnel_v2', JSON.stringify(funnel));
     }, [funnel]);
@@ -131,27 +130,27 @@ export default function App() {
         if (!isSupabaseConfigured || !supabase) return;
 
         const fetchAllData = async () => {
+
             const { data: salesData } = await supabase
                 .from('sales')
                 .select('*')
                 .order('sale_date', { ascending: false });
-            if (salesData && salesData.length > 0) setSales(salesData);
+            if (salesData) setSales(salesData);
 
             const { data: expensesData } = await supabase
                 .from('expenses')
                 .select('*')
                 .order('created_at', { ascending: true });
-            if (expensesData && expensesData.length > 0) setExpenses(expensesData);
+            if (expensesData) setExpenses(expensesData);
 
             const { data: payoutsData } = await supabase.from('weekly_payouts').select('*');
-            if (payoutsData && payoutsData.length > 0) {
-                const mapped = { ...INITIAL_PAID_WEEKS };
+            if (payoutsData) {
+                const mapped = {};
                 payoutsData.forEach((row) => {
                     mapped[row.week_id] = row.is_paid;
                 });
                 setPaidWeeks(mapped);
             }
-
             const { data: pendingData } = await supabase
                 .from('pending_orders')
                 .select('*')
