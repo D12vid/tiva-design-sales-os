@@ -10,13 +10,24 @@ import {
 } from 'lucide-react';
 
 export function TivaLogo({ className = 'h-9 w-9 rounded-xl' }) {
+    const [imgFailed, setImgFailed] = useState(false);
+
     return (
         <div
-            className={`flex shrink-0 items-center justify-center border border-[#A3E635]/35 bg-gradient-to-br from-[#083335] via-[#062426] to-[#050807] shadow-inner shadow-[#A3E635]/10 ${className}`}
+            className={`flex shrink-0 items-center justify-center overflow-hidden border border-[#A3E635]/40 bg-[#083335] shadow-inner shadow-[#A3E635]/10 ${className}`}
         >
-            <span className="select-none font-sans text-[11px] font-black tracking-tight text-white">
-                Tiva
-            </span>
+            {!imgFailed ? (
+                <img
+                    src="/images/tiva-logo.png"
+                    alt="Tiva Design"
+                    onError={() => setImgFailed(true)}
+                    className="h-full w-full object-cover"
+                />
+            ) : (
+                <span className="select-none font-sans text-[11px] font-black tracking-tight text-white">
+                    Tiva
+                </span>
+            )}
         </div>
     );
 }
