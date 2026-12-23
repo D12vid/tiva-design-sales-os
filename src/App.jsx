@@ -13,6 +13,11 @@ import {
 } from './data/seedData';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { fetchOfficialBcvRate } from './lib/bcvApi';
+import {
+    get2027WeekIdFromDate,
+    calculateOrderCommissionUsd,
+    getInitialDeliveryStatus
+} from './lib/salesRules2027';
 
 const SELLER_PIN = import.meta.env.VITE_SELLER_PIN || '1212';
 const ADMIN_PIN = import.meta.env.VITE_ADMIN_PIN || '1256';
@@ -266,10 +271,10 @@ export default function App() {
         }
     };
 
-    // Confirmar pedido pendiente -> pasa directo a tabla `sales` en 1 clic
+    // Confirmar pedido pendiente -> pasa directo a tabla `sales` en 1 clic con reglas 2027
     const handleConfirmPendingOrder = async (order) => {
         const saleDate = getTodayLocalIso();
-        const weekId = getWeekIdFromDate(saleDate);
+        const weekId = get2027WeekIdFromDate(saleDate);
         const priceUsd = Number(order.total_usd || 0);
         const amountBs = Math.round(Number(order.total_bs || priceUsd * funnel.exchange_rate));
 
@@ -277,12 +282,14 @@ export default function App() {
             sale_date: saleDate,
             week_id: weekId,
             client_name: order.client_name,
+            client_email: order.client_email || null,
             product: order.summary_product,
             price_usd: priceUsd,
             amount_bs: amountBs,
             payment_method: order.payment_method || 'Pago Móvil',
             channel: order.channel || 'Tienda Web',
-            commission_usd: Number((priceUsd * 0.15).toFixed(2)),
+            commission_usd: calculateOrderCommissionUsd(order),
+            delivery_status: getInitialDeliveryStatus(order.summary_product),
             is_template_row: false
         };
 
@@ -294,326 +301,342 @@ export default function App() {
         }
     };
 
-    const handleCancelPendingOrder = async (orderId) => {
-        setPendingOrders((prev) => prev.filter((o) => o.id !== orderId));
-        if (isSupabaseConfigured && supabase && !String(orderId).startsWith('ord-')) {
-            await supabase.from('pending_orders').update({ status: 'cancelled' }).eq('id', orderId);
-        }
-    };
+    await handleAddSale(newSalePayload);
+    setPendingOrders((prev) => prev.filter((o) => o.id !== order.id));
 
-    // Acceso Equipo (PIN 1212 = Encargada | PIN 1256 = Dirección)
-    const handleOpenTeamLogin = () => {
-        if (teamAccessLevel) {
-            setViewMode('internal');
-            setActiveRole(teamAccessLevel === 'ejecutivo' ? 'ejecutivo' : 'vendedor');
-            return;
-        }
-        setPinTargetMode('team');
+    if (isSupabaseConfigured && supabase && !String(order.id).startsWith('ord-')) {
+        await supabase.from('pending_orders').update({ status: 'confirmed' }).eq('id', order.id);
+    }
+};
+
+await handleAddSale(newSalePayload);
+setPendingOrders((prev) => prev.filter((o) => o.id !== order.id));
+
+if (isSupabaseConfigured && supabase && !String(order.id).startsWith('ord-')) {
+    await supabase.from('pending_orders').update({ status: 'confirmed' }).eq('id', order.id);
+}
+};
+
+const handleCancelPendingOrder = async (orderId) => {
+    setPendingOrders((prev) => prev.filter((o) => o.id !== orderId));
+    if (isSupabaseConfigured && supabase && !String(orderId).startsWith('ord-')) {
+        await supabase.from('pending_orders').update({ status: 'cancelled' }).eq('id', orderId);
+    }
+};
+
+// Acceso Equipo (PIN 1212 = Encargada | PIN 1256 = Dirección)
+const handleOpenTeamLogin = () => {
+    if (teamAccessLevel) {
+        setViewMode('internal');
+        setActiveRole(teamAccessLevel === 'ejecutivo' ? 'ejecutivo' : 'vendedor');
+        return;
+    }
+    setPinTargetMode('team');
+    setPinInput('');
+    setPinError('');
+    setShowPinModal(true);
+};
+
+const handleSelectInternalRole = (role) => {
+    if (role === 'vendedor') {
+        setActiveRole('vendedor');
+        return;
+    }
+    if (isExecutiveUnlocked) {
+        setActiveRole('ejecutivo');
+    } else {
+        setPinTargetMode('executive_upgrade');
         setPinInput('');
         setPinError('');
         setShowPinModal(true);
-    };
+    }
+};
 
-    const handleSelectInternalRole = (role) => {
-        if (role === 'vendedor') {
-            setActiveRole('vendedor');
-            return;
-        }
-        if (isExecutiveUnlocked) {
-            setActiveRole('ejecutivo');
-        } else {
-            setPinTargetMode('executive_upgrade');
-            setPinInput('');
-            setPinError('');
-            setShowPinModal(true);
-        }
-    };
+const handleVerifyPin = (e) => {
+    e.preventDefault();
+    const entered = pinInput.trim();
 
-    const handleVerifyPin = (e) => {
-        e.preventDefault();
-        const entered = pinInput.trim();
+    if (entered === ADMIN_PIN) {
+        setTeamAccessLevel('ejecutivo');
+        sessionStorage.setItem('tiva_team_level', 'ejecutivo');
+        setViewMode('internal');
+        setActiveRole('ejecutivo');
+        setShowPinModal(false);
+        setPinInput('');
+        setPinError('');
+        return;
+    }
 
-        if (entered === ADMIN_PIN) {
-            setTeamAccessLevel('ejecutivo');
-            sessionStorage.setItem('tiva_team_level', 'ejecutivo');
-            setViewMode('internal');
-            setActiveRole('ejecutivo');
-            setShowPinModal(false);
-            setPinInput('');
-            setPinError('');
-            return;
-        }
-
-        if (pinTargetMode === 'team' && entered === SELLER_PIN) {
-            setTeamAccessLevel('vendedor');
-            sessionStorage.setItem('tiva_team_level', 'vendedor');
-            setViewMode('internal');
-            setActiveRole('vendedor');
-            setShowPinModal(false);
-            setPinInput('');
-            setPinError('');
-            return;
-        }
-
-        setPinError(
-            pinTargetMode === 'executive_upgrade'
-                ? 'PIN de Dirección incorrecto.'
-                : 'PIN incorrecto. Acceso exclusivo para el equipo de Tiva Design.'
-        );
-    };
-
-    const handleLogoutTeam = () => {
-        setTeamAccessLevel(null);
-        sessionStorage.removeItem('tiva_team_level');
+    if (pinTargetMode === 'team' && entered === SELLER_PIN) {
+        setTeamAccessLevel('vendedor');
+        sessionStorage.setItem('tiva_team_level', 'vendedor');
+        setViewMode('internal');
         setActiveRole('vendedor');
-        setViewMode('store');
-    };
+        setShowPinModal(false);
+        setPinInput('');
+        setPinError('');
+        return;
+    }
 
-    // Actualización manual de tasa en Navbar interna
-    const handleUpdateExchangeRate = async (newRate) => {
-        const numericRate = Number(newRate);
-        if (!numericRate || numericRate <= 0) return;
+    setPinError(
+        pinTargetMode === 'executive_upgrade'
+            ? 'PIN de Dirección incorrecto.'
+            : 'PIN incorrecto. Acceso exclusivo para el equipo de Tiva Design.'
+    );
+};
 
-        setFunnel((prev) => ({ ...prev, exchange_rate: numericRate }));
-        if (isSupabaseConfigured && supabase) {
-            await supabase.from('funnel_settings').upsert({
-                id: 1,
-                visitors: funnel.visitors,
-                leads: funnel.leads,
-                exchange_rate: numericRate,
-                updated_at: new Date().toISOString()
-            });
+const handleLogoutTeam = () => {
+    setTeamAccessLevel(null);
+    sessionStorage.removeItem('tiva_team_level');
+    setActiveRole('vendedor');
+    setViewMode('store');
+};
+
+// Actualización manual de tasa en Navbar interna
+const handleUpdateExchangeRate = async (newRate) => {
+    const numericRate = Number(newRate);
+    if (!numericRate || numericRate <= 0) return;
+
+    setFunnel((prev) => ({ ...prev, exchange_rate: numericRate }));
+    if (isSupabaseConfigured && supabase) {
+        await supabase.from('funnel_settings').upsert({
+            id: 1,
+            visitors: funnel.visitors,
+            leads: funnel.leads,
+            exchange_rate: numericRate,
+            updated_at: new Date().toISOString()
+        });
+    }
+};
+
+const handleToggleWeekPaid = async (weekId) => {
+    const nextState = !paidWeeks[weekId];
+    setPaidWeeks((prev) => ({ ...prev, [weekId]: nextState }));
+    if (isSupabaseConfigured && supabase) {
+        await supabase.from('weekly_payouts').upsert({
+            week_id: weekId,
+            is_paid: nextState,
+            paid_at: nextState ? new Date().toISOString() : null,
+            updated_at: new Date().toISOString()
+        });
+    }
+};
+
+// CRUD Ventas
+const handleAddSale = async (newSale) => {
+    const created = { ...newSale, id: `sale-${Date.now()}` };
+    setSales((prev) => [created, ...prev]);
+    if (isSupabaseConfigured && supabase) {
+        await supabase.from('sales').insert([newSale]);
+    }
+};
+
+const handleUpdateSale = async (updated) => {
+    setSales((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    if (isSupabaseConfigured && supabase) {
+        const { id, created_at, ...payload } = updated;
+        await supabase.from('sales').update(payload).eq('id', id);
+    }
+};
+
+const handleDeleteSale = async (id) => {
+    setSales((prev) => prev.filter((item) => item.id !== id));
+    if (isSupabaseConfigured && supabase) {
+        await supabase.from('sales').delete().eq('id', id);
+    }
+};
+
+// CRUD Gastos Fijos
+const handleAddExpense = async (newExpense) => {
+    const tempId = `exp-${Date.now()}`;
+    const optimistic = { ...newExpense, id: tempId };
+    setExpenses((prev) => [...prev, optimistic]);
+
+    if (isSupabaseConfigured && supabase) {
+        const { data } = await supabase
+            .from('expenses')
+            .insert([
+                {
+                    concept: newExpense.concept,
+                    frequency: newExpense.frequency,
+                    amount_usd: Number(newExpense.amount_usd),
+                    notes: newExpense.notes || ''
+                }
+            ])
+            .select();
+        if (data && data[0]) {
+            setExpenses((prev) => prev.map((e) => (e.id === tempId ? data[0] : e)));
         }
-    };
+    }
+};
 
-    const handleToggleWeekPaid = async (weekId) => {
-        const nextState = !paidWeeks[weekId];
-        setPaidWeeks((prev) => ({ ...prev, [weekId]: nextState }));
-        if (isSupabaseConfigured && supabase) {
-            await supabase.from('weekly_payouts').upsert({
-                week_id: weekId,
-                is_paid: nextState,
-                paid_at: nextState ? new Date().toISOString() : null,
-                updated_at: new Date().toISOString()
-            });
-        }
-    };
+const handleUpdateExpense = async (updatedExp) => {
+    setExpenses((prev) => prev.map((e) => (e.id === updatedExp.id ? updatedExp : e)));
+    if (isSupabaseConfigured && supabase) {
+        await supabase
+            .from('expenses')
+            .update({
+                concept: updatedExp.concept,
+                frequency: updatedExp.frequency,
+                amount_usd: Number(updatedExp.amount_usd),
+                notes: updatedExp.notes || ''
+            })
+            .eq('id', updatedExp.id);
+    }
+};
 
-    // CRUD Ventas
-    const handleAddSale = async (newSale) => {
-        const created = { ...newSale, id: `sale-${Date.now()}` };
-        setSales((prev) => [created, ...prev]);
-        if (isSupabaseConfigured && supabase) {
-            await supabase.from('sales').insert([newSale]);
-        }
-    };
+const handleDeleteExpense = async (id) => {
+    setExpenses((prev) => prev.filter((e) => e.id !== id));
+    if (isSupabaseConfigured && supabase) {
+        await supabase.from('expenses').delete().eq('id', id);
+    }
+};
 
-    const handleUpdateSale = async (updated) => {
-        setSales((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-        if (isSupabaseConfigured && supabase) {
-            const { id, created_at, ...payload } = updated;
-            await supabase.from('sales').update(payload).eq('id', id);
-        }
-    };
+const displayedSales = auditCleanMode ? sales.filter((s) => !s.is_template_row) : sales;
+const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
+const cartTotalUsd = cart.reduce((acc, item) => acc + Number(item.priceUsd || 0) * item.qty, 0);
 
-    const handleDeleteSale = async (id) => {
-        setSales((prev) => prev.filter((item) => item.id !== id));
-        if (isSupabaseConfigured && supabase) {
-            await supabase.from('sales').delete().eq('id', id);
-        }
-    };
+return (
+    <div className="tiva-grain min-h-screen text-slate-100">
+        {viewMode === 'store' ? (
+            <>
+                <StorefrontView
+                    exchangeRate={funnel.exchange_rate}
+                    bcvSource={bcvSource}
+                    onRefreshBcv={() => syncBcvFromApi(true)}
+                    cartCount={cartCount}
+                    cartTotalUsd={cartTotalUsd}
+                    onOpenCart={() => setIsCartOpen(true)}
+                    onAddToCart={handleAddToCart}
+                    onBuyNow={handleBuyNow}
+                    onOpenTeamLogin={handleOpenTeamLogin}
+                />
+                <CartDrawer
+                    isOpen={isCartOpen}
+                    onClose={() => setIsCartOpen(false)}
+                    cart={cart}
+                    exchangeRate={funnel.exchange_rate}
+                    onUpdateQty={handleUpdateCartQty}
+                    onRemoveItem={handleRemoveCartItem}
+                    onAddQuickItem={handleAddToCart}
+                    onClearCart={handleClearCart}
+                    onSubmitOrder={handleSubmitStoreOrder}
+                />
+            </>
+        ) : (
+            <>
+                <Navbar
+                    activeRole={activeRole}
+                    onSelectRole={handleSelectInternalRole}
+                    isExecutiveUnlocked={isExecutiveUnlocked}
+                    onBackToStore={() => setViewMode('store')}
+                    onLogoutTeam={handleLogoutTeam}
+                    auditCleanMode={auditCleanMode}
+                    setAuditCleanMode={setAuditCleanMode}
+                    isLiveDb={isSupabaseConfigured}
+                    exchangeRate={funnel.exchange_rate}
+                    onUpdateExchangeRate={handleUpdateExchangeRate}
+                    onRefreshBcv={() => syncBcvFromApi(true)}
+                    pendingCount={pendingOrders.length}
+                />
 
-    // CRUD Gastos Fijos
-    const handleAddExpense = async (newExpense) => {
-        const tempId = `exp-${Date.now()}`;
-        const optimistic = { ...newExpense, id: tempId };
-        setExpenses((prev) => [...prev, optimistic]);
+                <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+                    {activeRole === 'ejecutivo' && isExecutiveUnlocked ? (
+                        <ExecutiveView
+                            sales={displayedSales}
+                            expenses={expenses}
+                            funnel={funnel}
+                            setFunnel={setFunnel}
+                            paidWeeks={paidWeeks}
+                            onToggleWeekPaid={handleToggleWeekPaid}
+                            onDeleteSale={handleDeleteSale}
+                            onAddExpense={handleAddExpense}
+                            onUpdateExpense={handleUpdateExpense}
+                            onDeleteExpense={handleDeleteExpense}
+                        />
+                    ) : (
+                        <SellerView
+                            sales={displayedSales}
+                            paidWeeks={paidWeeks}
+                            pendingOrders={pendingOrders}
+                            exchangeRate={funnel.exchange_rate}
+                            onAddSale={handleAddSale}
+                            onUpdateSale={handleUpdateSale}
+                            onDeleteSale={handleDeleteSale}
+                            onConfirmPendingOrder={handleConfirmPendingOrder}
+                            onCancelPendingOrder={handleCancelPendingOrder}
+                            canDelete={isExecutiveUnlocked}
+                        />
+                    )}
+                </main>
+            </>
+        )}
 
-        if (isSupabaseConfigured && supabase) {
-            const { data } = await supabase
-                .from('expenses')
-                .insert([
-                    {
-                        concept: newExpense.concept,
-                        frequency: newExpense.frequency,
-                        amount_usd: Number(newExpense.amount_usd),
-                        notes: newExpense.notes || ''
-                    }
-                ])
-                .select();
-            if (data && data[0]) {
-                setExpenses((prev) => prev.map((e) => (e.id === tempId ? data[0] : e)));
-            }
-        }
-    };
-
-    const handleUpdateExpense = async (updatedExp) => {
-        setExpenses((prev) => prev.map((e) => (e.id === updatedExp.id ? updatedExp : e)));
-        if (isSupabaseConfigured && supabase) {
-            await supabase
-                .from('expenses')
-                .update({
-                    concept: updatedExp.concept,
-                    frequency: updatedExp.frequency,
-                    amount_usd: Number(updatedExp.amount_usd),
-                    notes: updatedExp.notes || ''
-                })
-                .eq('id', updatedExp.id);
-        }
-    };
-
-    const handleDeleteExpense = async (id) => {
-        setExpenses((prev) => prev.filter((e) => e.id !== id));
-        if (isSupabaseConfigured && supabase) {
-            await supabase.from('expenses').delete().eq('id', id);
-        }
-    };
-
-    const displayedSales = auditCleanMode ? sales.filter((s) => !s.is_template_row) : sales;
-    const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
-    const cartTotalUsd = cart.reduce((acc, item) => acc + Number(item.priceUsd || 0) * item.qty, 0);
-
-    return (
-        <div className="tiva-grain min-h-screen text-slate-100">
-            {viewMode === 'store' ? (
-                <>
-                    <StorefrontView
-                        exchangeRate={funnel.exchange_rate}
-                        bcvSource={bcvSource}
-                        onRefreshBcv={() => syncBcvFromApi(true)}
-                        cartCount={cartCount}
-                        cartTotalUsd={cartTotalUsd}
-                        onOpenCart={() => setIsCartOpen(true)}
-                        onAddToCart={handleAddToCart}
-                        onBuyNow={handleBuyNow}
-                        onOpenTeamLogin={handleOpenTeamLogin}
-                    />
-                    <CartDrawer
-                        isOpen={isCartOpen}
-                        onClose={() => setIsCartOpen(false)}
-                        cart={cart}
-                        exchangeRate={funnel.exchange_rate}
-                        onUpdateQty={handleUpdateCartQty}
-                        onRemoveItem={handleRemoveCartItem}
-                        onAddQuickItem={handleAddToCart}
-                        onClearCart={handleClearCart}
-                        onSubmitOrder={handleSubmitStoreOrder}
-                    />
-                </>
-            ) : (
-                <>
-                    <Navbar
-                        activeRole={activeRole}
-                        onSelectRole={handleSelectInternalRole}
-                        isExecutiveUnlocked={isExecutiveUnlocked}
-                        onBackToStore={() => setViewMode('store')}
-                        onLogoutTeam={handleLogoutTeam}
-                        auditCleanMode={auditCleanMode}
-                        setAuditCleanMode={setAuditCleanMode}
-                        isLiveDb={isSupabaseConfigured}
-                        exchangeRate={funnel.exchange_rate}
-                        onUpdateExchangeRate={handleUpdateExchangeRate}
-                        onRefreshBcv={() => syncBcvFromApi(true)}
-                        pendingCount={pendingOrders.length}
-                    />
-
-                    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-                        {activeRole === 'ejecutivo' && isExecutiveUnlocked ? (
-                            <ExecutiveView
-                                sales={displayedSales}
-                                expenses={expenses}
-                                funnel={funnel}
-                                setFunnel={setFunnel}
-                                paidWeeks={paidWeeks}
-                                onToggleWeekPaid={handleToggleWeekPaid}
-                                onDeleteSale={handleDeleteSale}
-                                onAddExpense={handleAddExpense}
-                                onUpdateExpense={handleUpdateExpense}
-                                onDeleteExpense={handleDeleteExpense}
-                            />
-                        ) : (
-                            <SellerView
-                                sales={displayedSales}
-                                paidWeeks={paidWeeks}
-                                pendingOrders={pendingOrders}
-                                exchangeRate={funnel.exchange_rate}
-                                onAddSale={handleAddSale}
-                                onUpdateSale={handleUpdateSale}
-                                onDeleteSale={handleDeleteSale}
-                                onConfirmPendingOrder={handleConfirmPendingOrder}
-                                onCancelPendingOrder={handleCancelPendingOrder}
-                                canDelete={isExecutiveUnlocked}
-                            />
-                        )}
-                    </main>
-                </>
-            )}
-
-            {/* Modal de Acceso Equipo (PIN 1212 / 1256) */}
-            {showPinModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-sm rounded-2xl border border-[#A3E635]/25 bg-[#0A1513] p-6 shadow-2xl">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2.5">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#A3E635]/15 text-[#A3E635]">
-                                    <Lock className="h-5 w-5" />
-                                </div>
-                                <div>
-                                    <h3 className="text-sm font-bold text-white">
-                                        {pinTargetMode === 'executive_upgrade' ? 'Acceso Dirección' : 'Acceso Equipo Tiva'}
-                                    </h3>
-                                    <p className="text-[11px] text-slate-400">
-                                        {pinTargetMode === 'executive_upgrade'
-                                            ? 'Ingresa el PIN de administrador'
-                                            : 'Ingresa tu PIN de Vendedor o Dirección'}
-                                    </p>
-                                </div>
+        {/* Modal de Acceso Equipo (PIN 1212 / 1256) */}
+        {showPinModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-sm rounded-2xl border border-[#A3E635]/25 bg-[#0A1513] p-6 shadow-2xl">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#A3E635]/15 text-[#A3E635]">
+                                <Lock className="h-5 w-5" />
                             </div>
+                            <div>
+                                <h3 className="text-sm font-bold text-white">
+                                    {pinTargetMode === 'executive_upgrade' ? 'Acceso Dirección' : 'Acceso Equipo Tiva'}
+                                </h3>
+                                <p className="text-[11px] text-slate-400">
+                                    {pinTargetMode === 'executive_upgrade'
+                                        ? 'Ingresa el PIN de administrador'
+                                        : 'Ingresa tu PIN de Vendedor o Dirección'}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            onClick={() => setShowPinModal(false)}
+                            className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </div>
+
+                    <form onSubmit={handleVerifyPin} className="mt-5 space-y-4">
+                        <input
+                            type="password"
+                            autoFocus
+                            placeholder="••••"
+                            value={pinInput}
+                            onChange={(e) => setPinInput(e.target.value)}
+                            className="w-full rounded-xl border border-white/15 bg-[#050807] px-4 py-2.5 text-center font-mono text-lg tracking-[0.4em] text-[#A3E635] focus:border-[#A3E635] focus:outline-none"
+                            required
+                        />
+
+                        {pinError && (
+                            <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+                                <ShieldAlert className="h-4 w-4 shrink-0" />
+                                <span>{pinError}</span>
+                            </div>
+                        )}
+
+                        <div className="flex gap-2">
                             <button
+                                type="button"
                                 onClick={() => setShowPinModal(false)}
-                                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                                className="w-1/2 rounded-xl border border-white/10 bg-[#050807] py-2 text-xs font-medium text-slate-300 hover:bg-white/5"
                             >
-                                <X className="h-4 w-4" />
+                                Cancelar
+                            </button>
+                            <button
+                                type="submit"
+                                className="w-1/2 rounded-xl bg-[#A3E635] py-2 text-xs font-extrabold text-[#050807] hover:brightness-105"
+                            >
+                                Ingresar
                             </button>
                         </div>
-
-                        <form onSubmit={handleVerifyPin} className="mt-5 space-y-4">
-                            <input
-                                type="password"
-                                autoFocus
-                                placeholder="••••"
-                                value={pinInput}
-                                onChange={(e) => setPinInput(e.target.value)}
-                                className="w-full rounded-xl border border-white/15 bg-[#050807] px-4 py-2.5 text-center font-mono text-lg tracking-[0.4em] text-[#A3E635] focus:border-[#A3E635] focus:outline-none"
-                                required
-                            />
-
-                            {pinError && (
-                                <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300">
-                                    <ShieldAlert className="h-4 w-4 shrink-0" />
-                                    <span>{pinError}</span>
-                                </div>
-                            )}
-
-                            <div className="flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPinModal(false)}
-                                    className="w-1/2 rounded-xl border border-white/10 bg-[#050807] py-2 text-xs font-medium text-slate-300 hover:bg-white/5"
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="w-1/2 rounded-xl bg-[#A3E635] py-2 text-xs font-extrabold text-[#050807] hover:brightness-105"
-                                >
-                                    Ingresar
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                    </form>
                 </div>
-            )}
-        </div>
-    );
+            </div>
+        )}
+    </div>
+);
 }
