@@ -21,17 +21,60 @@ import {
 
 const SELLER_PIN = import.meta.env.VITE_SELLER_PIN || '1212';
 const ADMIN_PIN = import.meta.env.VITE_ADMIN_PIN || '1256';
+const TEAM_STORAGE_KEY = 'tiva_team_level_v1';
+
+function getInitialSessionState() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const hasProductDeepLink = Boolean(params.get('p') || params.get('producto'));
+        const wantsTeamShortcut = params.get('app') === 'equipo';
+        const savedLevel =
+            localStorage.getItem(TEAM_STORAGE_KEY) ||
+            sessionStorage.getItem('tiva_team_level') ||
+            null;
+
+        // Si se abre un enlace directo de anuncio (?p=...), siempre muestra la tienda
+        if (hasProductDeepLink) {
+            return {
+                level: savedLevel,
+                view: 'store',
+                role: savedLevel === 'ejecutivo' ? 'ejecutivo' : 'vendedor',
+                openPin: false
+            };
+        }
+
+        // Si este dispositivo ya inicio sesion como equipo, abre directo en su panel
+        if (savedLevel === 'ejecutivo' || savedLevel === 'vendedor') {
+            return {
+                level: savedLevel,
+                view: 'internal',
+                role: savedLevel,
+                openPin: false
+            };
+        }
+
+        // Si abrio el acceso directo /?app=equipo sin sesion guardada, pide PIN al instante
+        return {
+            level: null,
+            view: 'store',
+            role: 'vendedor',
+            openPin: wantsTeamShortcut
+        };
+    } catch {
+        return { level: null, view: 'store', role: 'vendedor', openPin: false };
+    }
+}
 
 export default function App() {
+    const [initialState] = useState(getInitialSessionState);
+
     // Vista principal: 'store' (Tienda Pública) | 'internal' (Panel Equipo)
-    const [viewMode, setViewMode] = useState('store');
-    const [teamAccessLevel, setTeamAccessLevel] = useState(() => {
-        return sessionStorage.getItem('tiva_team_level') || null; // null | 'vendedor' | 'ejecutivo'
-    });
-    const [activeRole, setActiveRole] = useState('vendedor');
+    const [viewMode, setViewMode] = useState(initialState.view);
+    const [teamAccessLevel, setTeamAccessLevel] = useState(initialState.level);
+    const [activeRole, setActiveRole] = useState(initialState.role);
 
     // Modal de PIN
-    const [showPinModal, setShowPinModal] = useState(false);
+    const [showPinModal, setShowPinModal] = useState(initialState.openPin);
     const [pinTargetMode, setPinTargetMode] = useState('team'); // 'team' | 'executive_upgrade'
     const [pinInput, setPinInput] = useState('');
     const [pinError, setPinError] = useState('');
@@ -325,7 +368,7 @@ export default function App() {
         }
     };
 
-    // Acceso Equipo (PIN 1212 = Encargada | PIN 1256 = Dirección)
+    // Acceso Equipo persistente (PIN 1212 = Encargada | PIN 1256 = Dirección)
     const handleOpenTeamLogin = () => {
         if (teamAccessLevel) {
             setViewMode('internal');
@@ -359,6 +402,7 @@ export default function App() {
 
         if (entered === ADMIN_PIN) {
             setTeamAccessLevel('ejecutivo');
+            localStorage.setItem(TEAM_STORAGE_KEY, 'ejecutivo');
             sessionStorage.setItem('tiva_team_level', 'ejecutivo');
             setViewMode('internal');
             setActiveRole('ejecutivo');
@@ -370,6 +414,7 @@ export default function App() {
 
         if (pinTargetMode === 'team' && entered === SELLER_PIN) {
             setTeamAccessLevel('vendedor');
+            localStorage.setItem(TEAM_STORAGE_KEY, 'vendedor');
             sessionStorage.setItem('tiva_team_level', 'vendedor');
             setViewMode('internal');
             setActiveRole('vendedor');
@@ -388,6 +433,7 @@ export default function App() {
 
     const handleLogoutTeam = () => {
         setTeamAccessLevel(null);
+        localStorage.removeItem(TEAM_STORAGE_KEY);
         sessionStorage.removeItem('tiva_team_level');
         setActiveRole('vendedor');
         setViewMode('store');
