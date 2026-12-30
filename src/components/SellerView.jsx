@@ -41,7 +41,7 @@ const SMOOTH_EASE = [0.22, 1, 0.36, 1];
 
 // PEGA AQUI TU URL DE GOOGLE APPS SCRIPT TERMINADA EN /exec (o configúrala en Render como VITE_DRIVE_DISPATCHER_URL)
 const DRIVE_DISPATCHER_URL =
-    import.meta.env.VITE_DRIVE_DISPATCHER_URL || 'PEGA_AQUI_TU_URL_EXEC';
+    import.meta.env.VITE_DRIVE_DISPATCHER_URL || 'https://script.google.com/macros/s/AKfycbymoLzZyom2hmoi69emi_WJg9KWmOOPuLc8p49Jitskuvi4TngPKMHzUawQ4yaXg20cBQ/exec';
 
 function isDriveDeliveryProduct(productName = '') {
     return /adobe|autodesk|autocad|revit|maya|3ds|corel|capcut|combo/i.test(String(productName));
