@@ -20,7 +20,8 @@ import {
     SlidersHorizontal,
     Award,
     Wrench,
-    MessageSquare
+    MessageSquare,
+    HardDrive
 } from 'lucide-react';
 import { PAYMENT_METHODS, SALES_CHANNELS } from '../data/seedData';
 import {
@@ -37,6 +38,39 @@ import {
 } from '../lib/salesRules2027';
 
 const SMOOTH_EASE = [0.22, 1, 0.36, 1];
+
+// PEGA AQUI TU URL DE GOOGLE APPS SCRIPT TERMINADA EN /exec (o configúrala en Render como VITE_DRIVE_DISPATCHER_URL)
+const DRIVE_DISPATCHER_URL =
+    import.meta.env.VITE_DRIVE_DISPATCHER_URL || 'PEGA_AQUI_TU_URL_EXEC';
+
+function isDriveDeliveryProduct(productName = '') {
+    return /adobe|autodesk|autocad|revit|maya|3ds|corel|capcut|combo/i.test(String(productName));
+}
+
+function detectDrivePackageKey(productName = '', osPlatform = '') {
+    const prod = String(productName || '');
+    const combined = `${prod} ${osPlatform || ''}`;
+    if (/combo.*creativo/i.test(prod)) return 'combo_creativo';
+    if (/combo.*arq/i.test(prod)) return 'combo_arq';
+    if (/adobe/i.test(prod)) return /mac/i.test(combined) ? 'adobe_mac' : 'adobe_win';
+    if (/autodesk|autocad|revit|maya|3ds/i.test(prod)) return 'autodesk';
+    if (/corel/i.test(prod)) return 'corel';
+    if (/capcut/i.test(prod)) return 'capcut';
+    return 'adobe_win';
+}
+
+function buildDriveDispatcherUrl(confirmed) {
+    if (!DRIVE_DISPATCHER_URL || DRIVE_DISPATCHER_URL.includes('PEGA_AQUI')) return '';
+    if (!confirmed) return DRIVE_DISPATCHER_URL;
+
+    const params = new URLSearchParams();
+    if (confirmed.clientName) params.set('name', confirmed.clientName);
+    if (confirmed.clientEmail) params.set('email', confirmed.clientEmail);
+    params.set('pkg', detectDrivePackageKey(confirmed.product, confirmed.osPlatform));
+
+    const separator = DRIVE_DISPATCHER_URL.includes('?') ? '&' : '?';
+    return `${DRIVE_DISPATCHER_URL}${separator}${params.toString()}`;
+}
 
 const QUICK_PRODUCTS_SOFTWARE = [
     { name: 'Adobe', price: 7, tag: 'Win/Mac' },
@@ -71,6 +105,8 @@ export default function SellerView({
 }) {
     const currentWeekId = getCurrent2027WeekId();
     const weeksList = get2027WeeksList();
+    const hasDispatcherConfigured =
+        Boolean(DRIVE_DISPATCHER_URL) && !DRIVE_DISPATCHER_URL.includes('PEGA_AQUI');
 
     const [activeTab, setActiveTab] = useState(pendingOrders.length > 0 ? 'entrantes' : 'rapida');
     const [selectedWeekId, setSelectedWeekId] = useState(currentWeekId);
@@ -186,7 +222,8 @@ export default function SellerView({
         setJustConfirmed({
             clientName: formData.client_name.trim(),
             clientEmail: formData.client_email.trim(),
-            product: formData.product
+            product: formData.product,
+            osPlatform: ''
         });
         setSelectedWeekId(computedWeek);
         setManualBsOverride(false);
@@ -200,7 +237,8 @@ export default function SellerView({
         setJustConfirmed({
             clientName: order.client_name,
             clientEmail: order.client_email || '',
-            product: order.summary_product
+            product: order.summary_product,
+            osPlatform: order.os_platform || ''
         });
     };
 
@@ -225,6 +263,7 @@ export default function SellerView({
     const formCommissionPreview = calculateCommissionUsd(formData.product, formData.price_usd);
     const formIsSoftware = isSoftwareCommissionable(formData.product);
     const formNeedsTech = needsTechnicalDelivery(formData.product);
+    const confirmedDispatcherUrl = justConfirmed ? buildDriveDispatcherUrl(justConfirmed) : '';
 
     return (
         <div className="space-y-5">
@@ -309,6 +348,18 @@ export default function SellerView({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                            {hasDispatcherConfigured && isDriveDeliveryProduct(justConfirmed.product) && (
+                                <a
+                                    href={confirmedDispatcherUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#A3E635]/60 bg-[#050807] px-3 py-1.5 text-xs font-extrabold text-[#A3E635] shadow-sm transition hover:bg-[#A3E635]/15"
+                                >
+                                    <HardDrive className="h-3.5 w-3.5" />
+                                    Enviar Drive
+                                </a>
+                            )}
+
                             {justConfirmed.clientEmail && (
                                 <button
                                     onClick={() => handleCopy('confirmed-mail', justConfirmed.clientEmail)}
@@ -357,7 +408,7 @@ export default function SellerView({
                 )}
             </AnimatePresence>
 
-            {/* NAVEGACIÓN EN 3 PESTAÑAS + BOTÓN CALCULADORA */}
+            {/* NAVEGACIÓN EN 3 PESTAÑAS + ACCESOS RÁPIDOS */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="grid w-full grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-[#0A1513] p-1.5 sm:flex sm:w-auto">
                     {[
@@ -402,16 +453,30 @@ export default function SellerView({
                     })}
                 </div>
 
-                <button
-                    onClick={() => setShowCalc(!showCalc)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${showCalc
-                        ? 'border-[#A3E635] bg-[#A3E635]/15 text-[#A3E635]'
-                        : 'border-white/10 bg-[#0A1513] text-slate-300 hover:border-white/25 hover:text-white'
-                        }`}
-                >
-                    <Calculator className="h-3.5 w-3.5 text-[#A3E635]" />
-                    Calculadora BCV
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    {hasDispatcherConfigured && (
+                        <a
+                            href={DRIVE_DISPATCHER_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#A3E635]/30 bg-[#0A1513] px-3.5 py-2 text-xs font-bold text-[#A3E635] transition hover:border-[#A3E635] hover:bg-[#A3E635]/10"
+                        >
+                            <HardDrive className="h-3.5 w-3.5" />
+                            Despachador Drive
+                        </a>
+                    )}
+
+                    <button
+                        onClick={() => setShowCalc(!showCalc)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${showCalc
+                            ? 'border-[#A3E635] bg-[#A3E635]/15 text-[#A3E635]'
+                            : 'border-white/10 bg-[#0A1513] text-slate-300 hover:border-white/25 hover:text-white'
+                            }`}
+                    >
+                        <Calculator className="h-3.5 w-3.5 text-[#A3E635]" />
+                        Calculadora BCV
+                    </button>
+                </div>
             </div>
 
             {/* CALCULADORA BCV DESPLEGABLE */}
