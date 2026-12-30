@@ -1,0 +1,40 @@
+{
+    "name": "Tiva Design — Sales OS 2027",
+    "short_name": "Tiva Design",
+    "description": "Tienda oficial y sistema operativo de ventas 2027 de Tiva Design.",
+    "id": "/",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#050807",
+    "theme_color": "#050807",
+    "lang": "es-VE",
+    "icons": [
+        {
+            "src": "/images/tiva-logo.jpeg?v=4",
+            "sizes": "512x512",
+            "type": "image/jpeg",
+            "purpose": "any"
+        },
+        {
+            "src": "/images/tiva-logo.jpeg?v=4",
+            "sizes": "192x192",
+            "type": "image/jpeg",
+            "purpose": "any"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Acceso Equipo",
+            "short_name": "Equipo",
+            "description": "Abrir directo el panel de Vendedor o Ejecutivo",
+            "url": "/?app=equipo"
+        },
+        {
+            "name": "Catálogo Adobe 2027",
+            "short_name": "Tienda",
+            "description": "Ver catálogo público de Tiva Design",
+            "url": "/?p=adobe"
+        }
+    ]
+}

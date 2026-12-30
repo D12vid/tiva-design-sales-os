@@ -3,12 +3,19 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-    <!-- Favicon & Barra de navegador móvil -->
-    <link rel="icon" type="image/jpeg" href="/images/tiva-logo.jpeg?v=3" />
-    <link rel="apple-touch-icon" href="/images/tiva-logo.jpeg?v=3" />
+    <!-- PWA Manifest & Configuración App Pantalla Completa (iPhone / Android / PC) -->
+    <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#050807" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Tiva Design" />
+
+    <!-- Favicon & Ícono de App -->
+    <link rel="icon" type="image/jpeg" href="/images/tiva-logo.jpeg?v=4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/tiva-logo.jpeg?v=4" />
 
     <!-- SEO Básico -->
     <title>Tiva Design — Software Pago Único, Diseño & Meta Ads</title>
@@ -23,9 +30,9 @@
     <meta property="og:title" content="Tiva Design — Tu estudio digital de software y diseño" />
     <meta property="og:description"
         content="Software de pago único (Adobe, Office, Autodesk, CorelDRAW y CapCut), diseño gráfico y Meta Ads. Cotiza en vivo a tasa BCV y haz tu pedido directo." />
-    <meta property="og:image" content="https://tiva-design-sales-os.onrender.com/images/tiva-logo.jpeg?v=3" />
+    <meta property="og:image" content="https://tiva-design-sales-os.onrender.com/images/tiva-logo.jpeg?v=4" />
     <meta property="og:image:secure_url"
-        content="https://tiva-design-sales-os.onrender.com/images/tiva-logo.jpeg?v=3" />
+        content="https://tiva-design-sales-os.onrender.com/images/tiva-logo.jpeg?v=4" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:alt" content="Logotipo oficial de Tiva Design" />
 
@@ -34,7 +41,7 @@
     <meta name="twitter:title" content="Tiva Design — Software Pago Único, Diseño & Meta Ads" />
     <meta name="twitter:description"
         content="Cotiza en vivo a tasa BCV: Adobe 2027, Office Pro Remoto, Autodesk, CorelDRAW, CapCut Pro, flyers y Meta Ads." />
-    <meta name="twitter:image" content="https://tiva-design-sales-os.onrender.com/images/tiva-logo.jpeg?v=3" />
+    <meta name="twitter:image" content="https://tiva-design-sales-os.onrender.com/images/tiva-logo.jpeg?v=4" />
 
     <!-- Tipografías Tech/Studio -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,6 +54,13 @@
 <body class="bg-[#050807] text-[#F4F7F5] antialiased selection:bg-[#A3E635] selection:text-[#050807]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => { });
+            });
+        }
+    </script>
 </body>
 
 </html>
